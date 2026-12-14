@@ -17,7 +17,7 @@
    * - requestAnimationFrame loop with separated update(dt) and render()
    * - Responsive scaling & ResizeObserver
    * - Keyboard + mouse input handling
-   * - Centralized 6-state manager & reusable game objects
+   * - Centralized 6-state manager & Phase 4 puzzle objects
    */
   class Game {
     constructor(canvas) {
@@ -39,12 +39,17 @@
       this.player = new CC.Player();
       this.ui = new CC.UIManager(this);
 
-      // Active level & reusable game objects
+      // Active level & puzzle objects
       this.activeLevel = null;
       this.emitterNode = null;
+      this.primaryBeam = null;
       this.targetNodes = [];
       this.obstacleNodes = [];
       this.collimators = [];
+      this.fragilePayloads = [];
+      this.tiltingBeams = [];
+      this.tideBarriers = [];
+      this.adjustableNodes = [];
       this.gridMetrics = { originX: 0, originY: 0, cellSize: 64 };
 
       this._reefScenery = this._buildReefScenery();
@@ -115,13 +120,32 @@
       this.player.reset();
       this.particles.clearBursts();
 
-      this.emitterNode = new CC.EmitterNode(this.activeLevel.emitter);
-      this.targetNodes = this.activeLevel.targets.map((t) => new CC.TargetCoralNode(t));
+      this.emitterNode = new CC.ParticleEmitter(this.activeLevel.emitter);
+      this.primaryBeam = new CC.ParallelParticleBeam({
+        color: this.activeLevel.emitter.color,
+        collimated: true,
+      });
+      this.targetNodes = this.activeLevel.targets.map((t) => new CC.TargetAperture(t));
       this.obstacleNodes = this.activeLevel.obstacles.map((o) => new CC.ObstacleRock(o.gx, o.gy));
       this.collimators = this.activeLevel.collimators.map((cfg) => new CC.Collimator(cfg));
+      this.fragilePayloads = (this.activeLevel.fragilePayloads || []).map(
+        (cfg) => new CC.FragileCrystalPayload(cfg)
+      );
+      this.tiltingBeams = (this.activeLevel.tiltingBeams || []).map(
+        (cfg) => new CC.TiltingBeam(cfg)
+      );
+      this.tideBarriers = (this.activeLevel.tideBarriers || []).map(
+        (cfg) => new CC.CalcifyingTideBarrier(cfg)
+      );
+
+      this.adjustableNodes = [
+        ...(this.emitterNode.adjustable ? [this.emitterNode] : []),
+        ...this.collimators,
+      ];
 
       this._syncKeyboardSelection();
       this._computeGridMetrics();
+      this._updatePrimaryBeamPreview();
       this.ui.updateHUD(this.activeLevel, this.levels.getTotalLevels());
       this.setState(GameState.PLAYING);
     }
@@ -175,20 +199,34 @@
     }
 
     _syncKeyboardSelection() {
-      if (this.collimators.length === 0) return;
-      const idx = ((this.player.selectedIndex % this.collimators.length) + this.collimators.length) % this.collimators.length;
+      if (this.adjustableNodes.length === 0) return;
+      const len = this.adjustableNodes.length;
+      const idx = ((this.player.selectedIndex % len) + len) % len;
       this.player.selectedIndex = idx;
-      this.collimators.forEach((col, i) => {
-        col.selected = i === idx;
+      this.adjustableNodes.forEach((node, i) => {
+        node.selected = i === idx;
       });
     }
 
-    _rotateCollimator(col, stepDeg) {
-      if (!col || !col.rotate(stepDeg)) return;
-      const pos = this.cellToWorld(col.gx, col.gy);
+    _rotateNode(node, stepDeg) {
+      if (!node || !node.rotate(stepDeg)) return;
+      const pos = this.cellToWorld(node.gx, node.gy);
       this.player.recordMove();
       this.audio.playRotate();
-      this.particles.emitBurst(pos.x, pos.y, col.color, 16);
+      this.particles.emitBurst(pos.x, pos.y, node.color, 16);
+    }
+
+    _updatePrimaryBeamPreview() {
+      if (!this.emitterNode || !this.primaryBeam) return;
+      const start = this.cellToWorld(this.emitterNode.gx, this.emitterNode.gy);
+      const rad = (this.emitterNode.visualAngleDeg * Math.PI) / 180;
+      const len = 260;
+      this.primaryBeam.setEndpoints(
+        start.x,
+        start.y,
+        start.x + Math.cos(rad) * len,
+        start.y + Math.sin(rad) * len
+      );
     }
 
     _bindInputEvents() {
@@ -197,16 +235,16 @@
         this.player.setPointer(pt.x, pt.y, true);
 
         if (this.state !== GameState.PLAYING) return;
-        for (const col of this.collimators) {
-          const pos = this.cellToWorld(col.gx, col.gy);
-          col.hovered = Math.hypot(pt.x - pos.x, pt.y - pos.y) <= 28;
+        for (const node of this.adjustableNodes) {
+          const pos = this.cellToWorld(node.gx, node.gy);
+          node.hovered = Math.hypot(pt.x - pos.x, pt.y - pos.y) <= 28;
         }
       });
 
       this.canvas.addEventListener("pointerleave", () => {
         this.player.setPointer(0, 0, false);
-        for (const col of this.collimators) {
-          col.hovered = false;
+        for (const node of this.adjustableNodes) {
+          node.hovered = false;
         }
       });
 
@@ -219,14 +257,15 @@
         if (this.state !== GameState.PLAYING) return;
 
         const pt = this._toLogicalPoint(e.clientX, e.clientY);
-        const stepDeg = e.button === 2 ? -45 : 45;
+        const step = e.shiftKey ? 15 : this.player.getAlignmentStep();
+        const stepDeg = e.button === 2 ? -step : step;
 
-        this.collimators.forEach((col, idx) => {
-          const pos = this.cellToWorld(col.gx, col.gy);
+        this.adjustableNodes.forEach((node, idx) => {
+          const pos = this.cellToWorld(node.gx, node.gy);
           if (Math.hypot(pt.x - pos.x, pt.y - pos.y) <= 28) {
             this.player.selectedIndex = idx;
             this._syncKeyboardSelection();
-            this._rotateCollimator(col, stepDeg);
+            this._rotateNode(node, stepDeg);
           }
         });
       });
@@ -255,6 +294,13 @@
           return;
         }
 
+        if (key === "f") {
+          this.player.toggleFineAlignment();
+          return;
+        }
+
+        const step = e.shiftKey ? 15 : this.player.getAlignmentStep();
+
         if (e.key === "ArrowRight" || e.key === "ArrowDown" || key === "d" || key === "s") {
           e.preventDefault();
           this.player.selectedIndex += 1;
@@ -266,11 +312,11 @@
         } else if (e.key === " " || e.key === "Enter" || key === "e") {
           e.preventDefault();
           this.audio.unlock();
-          this._rotateCollimator(this.collimators[this.player.selectedIndex], 45);
+          this._rotateNode(this.adjustableNodes[this.player.selectedIndex], step);
         } else if (key === "q") {
           e.preventDefault();
           this.audio.unlock();
-          this._rotateCollimator(this.collimators[this.player.selectedIndex], -45);
+          this._rotateNode(this.adjustableNodes[this.player.selectedIndex], -step);
         }
       });
     }
@@ -283,10 +329,17 @@
       this.player.update(dt);
 
       if (this.state === GameState.PLAYING && this.activeLevel) {
-        if (this.emitterNode) this.emitterNode.update(dt);
+        if (this.emitterNode) {
+          this.emitterNode.update(dt);
+          this._updatePrimaryBeamPreview();
+        }
+        if (this.primaryBeam) this.primaryBeam.update(dt);
         for (const target of this.targetNodes) target.update(dt);
         for (const obs of this.obstacleNodes) obs.update(dt);
         for (const col of this.collimators) col.update(dt);
+        for (const payload of this.fragilePayloads) payload.update(dt);
+        for (const beam of this.tiltingBeams) beam.update(dt);
+        for (const barrier of this.tideBarriers) barrier.update(dt);
       }
     }
 
@@ -525,8 +578,24 @@
         }
       }
 
+      if (this.primaryBeam) {
+        this.primaryBeam.render(ctx);
+      }
+
       for (const obs of this.obstacleNodes) {
         obs.render(ctx, cellToWorld, cellSize);
+      }
+
+      for (const barrier of this.tideBarriers) {
+        barrier.render(ctx, cellToWorld, cellSize);
+      }
+
+      for (const beam of this.tiltingBeams) {
+        beam.render(ctx, cellToWorld);
+      }
+
+      for (const payload of this.fragilePayloads) {
+        payload.render(ctx, cellToWorld);
       }
 
       if (this.emitterNode) {
