@@ -510,9 +510,46 @@
     }
   }
 
+  /**
+   * Validates level-specific win and lose conditions.
+   */
+  function validateLevelState({
+    levelConfig,
+    targets,
+    fragilePayloads,
+    accuracy,
+    moves,
+  }) {
+    if (!levelConfig) return { status: "playing", reason: null };
+
+    const loseCfg = levelConfig.loseConditions || {};
+    if (loseCfg.shatterOnFragileHit && fragilePayloads.some((p) => p.shattered)) {
+      return { status: "lost", reason: "A fragile crystal payload shattered under pressure." };
+    }
+    if (loseCfg.maxMoves !== null && loseCfg.maxMoves !== undefined && moves > loseCfg.maxMoves) {
+      return { status: "lost", reason: "Move limit exceeded for this reef chamber." };
+    }
+
+    const winCfg = levelConfig.winConditions || {};
+    const targetsOk = winCfg.requireAllTargets
+      ? targets.length > 0 && targets.every((t) => t.awakened)
+      : targets.some((t) => t.awakened);
+    const accuracyOk = accuracy >= (winCfg.minAccuracy ?? 0);
+    const stabilityOk =
+      fragilePayloads.length === 0 ||
+      fragilePayloads.every((p) => p.integrity >= (winCfg.minStability ?? 0.2));
+
+    if (targetsOk && accuracyOk && stabilityOk) {
+      return { status: "won", reason: null };
+    }
+
+    return { status: "playing", reason: null };
+  }
+
   CC.LEVELS = LEVELS;
   CC.createLevelInstance = createLevelInstance;
   CC.loadLevelByIndex = loadLevelByIndex;
   CC.loadLevelByNumber = loadLevelByNumber;
+  CC.validateLevelState = validateLevelState;
   CC.LevelManager = LevelManager;
 })(window);

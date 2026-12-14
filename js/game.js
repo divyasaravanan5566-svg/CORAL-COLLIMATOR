@@ -43,6 +43,7 @@
       this.activeLevel = null;
       this.emitterNode = null;
       this.beamSegments = [];
+      this.beamImpacts = [];
       this.beamPhase = 0;
       this.alignmentAccuracy = 0;
       this.targetNodes = [];
@@ -170,6 +171,7 @@
 
       this.emitterNode = instance.emitter;
       this.beamSegments = [];
+      this.beamImpacts = [];
       this.beamPhase = 0;
       this.alignmentAccuracy = 0;
       this.targetNodes = instance.targets;
@@ -305,15 +307,21 @@
       });
 
       this.beamSegments = result.segments;
+      this.beamImpacts = result.impacts || [];
       this.alignmentAccuracy = result.accuracy;
       this.ui.updateAccuracy(this.alignmentAccuracy);
 
       const anyMisaligned = this.collimators.some((c) => c.misaligned);
       const anyReceiving = this.targetNodes.some((t) => t.receivingBeam);
       const anyCritical = this.fragilePayloads.some((p) => p.critical);
+      const rejectedTarget = this.targetNodes.find((t) => t.beamRejectedReason);
 
       if (anyCritical) {
         this.ui.updateHint("WARNING: Crystal stability critical! Click the tilting beam to center it!", "warning");
+      } else if (rejectedTarget?.beamRejectedReason === "uncollimated") {
+        this.ui.updateHint("Beam too wide — route it through a collimator to narrow the rays!", "warning");
+      } else if (rejectedTarget?.beamRejectedReason === "direction") {
+        this.ui.updateHint("Incorrect beam entry angle at target aperture!", "warning");
       } else if (this.activeLevel.stagedTargets) {
         const stageHints = {
           1: "Stage 1/3: Awaken the North Reef Aperture while keeping the crystal centered.",
@@ -556,12 +564,9 @@
         }
         for (const payload of this.fragilePayloads) {
           payload.update(dt);
-          if (this.activeLevel.loseConditions?.shatterOnFragileHit && payload.shattered) {
+          if (payload.shattered) {
             const pos = this.cellToWorld(payload.gx, payload.gy);
             this.particles.emitBurst(pos.x, pos.y, "#ff7a6b", 24);
-            this.ui.updateStability(true, 0);
-            this.triggerGameOver("A fragile crystal payload shattered under the beam.");
-            return;
           }
         }
 
@@ -570,13 +575,19 @@
           this.ui.updateStability(true, minIntegrity);
         }
 
-        const winCfg = this.activeLevel.winConditions || {};
-        const targetsOk = winCfg.requireAllTargets
-          ? this.targetNodes.length > 0 && this.targetNodes.every((t) => t.awakened)
-          : this.targetNodes.some((t) => t.awakened);
-        const accuracyOk = this.alignmentAccuracy >= (winCfg.minAccuracy ?? 0);
+        const validation = CC.validateLevelState({
+          levelConfig: this.activeLevel,
+          targets: this.targetNodes,
+          fragilePayloads: this.fragilePayloads,
+          accuracy: this.alignmentAccuracy,
+          moves: this.player.moves,
+        });
 
-        if (targetsOk && accuracyOk) {
+        if (validation.status === "lost") {
+          this.triggerGameOver(validation.reason);
+          return;
+        }
+        if (validation.status === "won") {
           this.triggerLevelComplete();
         }
       }
@@ -833,6 +844,17 @@
 
       for (const seg of this.beamSegments) {
         seg.render(ctx, this.beamPhase);
+      }
+
+      // Render beam impact glow on obstacles, calcified barriers, and closed gates
+      for (const imp of this.beamImpacts) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.fillStyle = imp.kind === "fragile" ? "rgba(255, 122, 107, 0.85)" : "rgba(127, 252, 240, 0.7)";
+        ctx.beginPath();
+        ctx.arc(imp.x, imp.y, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
 
       for (const obs of this.obstacleNodes) {

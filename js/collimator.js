@@ -476,15 +476,24 @@
    * 5. Target Aperture: bioluminescent coral aperture that charges when aligned with a beam.
    */
   class TargetAperture extends GameObject {
-    constructor({ gx, gy, color = "#ff7a6b", apertureRadius = 19, stage = 1 }) {
+    constructor({
+      gx,
+      gy,
+      color = "#ff7a6b",
+      apertureRadius = 19,
+      stage = 1,
+      expectedAngleDeg = null,
+    }) {
       super(gx, gy);
       this.color = color;
       this.apertureRadius = apertureRadius;
       this.stage = stage;
+      this.expectedAngleDeg = expectedAngleDeg;
       this.stageLocked = false;
       this.permanentAwakened = false;
       this.charge = 0;
       this.receivingBeam = false;
+      this.beamRejectedReason = null;
       this.awakened = false;
     }
 
@@ -1102,12 +1111,14 @@
       }
       for (const target of targets) {
         target.receivingBeam = false;
+        target.beamRejectedReason = null;
       }
       for (const payload of fragilePayloads) {
         payload.stressed = false;
       }
 
       const segments = [];
+      const impacts = [];
       const maxBounces = 10;
       const startPos = cellToWorld(emitter.gx, emitter.gy);
       const startRad = (emitter.visualAngleDeg * Math.PI) / 180;
@@ -1201,8 +1212,11 @@
           })
         );
 
-        if (hit.kind === "fragile") {
+        if (hit.kind === "obstacle" || hit.kind === "barrier" || hit.kind === "gateBlocked") {
+          impacts.push({ x: hitX, y: hitY, kind: hit.kind });
+        } else if (hit.kind === "fragile") {
           hit.obj.stressed = true;
+          impacts.push({ x: hitX, y: hitY, kind: "fragile" });
         } else if (hit.kind === "currentZone") {
           const zoneRad = (hit.obj.activeDeg * Math.PI) / 180;
           queue.push({
@@ -1216,9 +1230,22 @@
             ignoreObj: hit.obj,
           });
         } else if (hit.kind === "target") {
-          const beamAccuracy = ray.collimated ? ray.accuracy : ray.accuracy * 0.65;
+          const beamWidth = ray.collimated ? 6 : 14;
+          let directionOk = true;
+          if (hit.obj.expectedAngleDeg !== null && hit.obj.expectedAngleDeg !== undefined) {
+            const expRad = (hit.obj.expectedAngleDeg * Math.PI) / 180;
+            const dot = ray.dx * Math.cos(expRad) + ray.dy * Math.sin(expRad);
+            directionOk = dot >= Math.cos((25 * Math.PI) / 180);
+          }
+
+          const beamAccuracy = ray.collimated && directionOk ? ray.accuracy : ray.accuracy * 0.55;
           bestAccuracy = Math.max(bestAccuracy, beamAccuracy * 100);
-          if (ray.collimated && emitter.pulseActive) {
+
+          if (!ray.collimated || beamWidth > 8) {
+            hit.obj.beamRejectedReason = "uncollimated";
+          } else if (!directionOk) {
+            hit.obj.beamRejectedReason = "direction";
+          } else if (emitter.pulseActive && !hit.obj.stageLocked) {
             hit.obj.receivingBeam = true;
           }
         } else if (hit.kind === "collimator") {
@@ -1325,7 +1352,7 @@
         }
       }
 
-      return { segments, accuracy: bestAccuracy };
+      return { segments, impacts, accuracy: bestAccuracy };
     }
   }
 
