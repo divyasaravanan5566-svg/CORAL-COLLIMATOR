@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coral Collimator</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="game-stage">
+      <canvas id="gameCanvas" aria-label="Coral Collimator Game Canvas"></canvas>
+
+      <!-- In-Game HUD -->
+      <header id="hud" class="hud hidden">
+        <div class="hud-left">
+          <span id="hud-level-label" class="hud-badge">Level 1 / 6</span>
+          <span id="hud-level-name" class="hud-title">Tidal Awakening</span>
+        </div>
+        <div class="hud-right">
+          <button id="btn-mute" class="btn btn-icon" type="button" title="Toggle Audio">Sound: On</button>
+          <button id="btn-restart" class="btn btn-secondary" type="button">Restart</button>
+          <button id="btn-pause" class="btn btn-secondary" type="button">Pause</button>
+        </div>
+      </header>
+
+      <!-- Main Menu Overlay -->
+      <section id="screen-menu" class="overlay">
+        <div class="panel">
+          <p class="eyebrow">2D Bioluminescent Puzzle</p>
+          <h1>Coral Collimator</h1>
+          <p class="subtitle">Align deep-sea light beams to awaken the dormant reef.</p>
+          <div class="actions">
+            <button id="btn-play" class="btn btn-primary" type="button">Play</button>
+            <button id="btn-levels" class="btn btn-secondary" type="button">Select Level</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Select Overlay -->
+      <section id="screen-levels" class="overlay hidden">
+        <div class="panel panel-wide">
+          <h2>Select Level</h2>
+          <p class="subtitle">Choose one of the six reef chambers.</p>
+          <div id="level-grid" class="level-grid"></div>
+          <div class="actions">
+            <button id="btn-levels-back" class="btn btn-secondary" type="button">Back</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="screen-pause" class="overlay hidden">
+        <div class="panel">
+          <h2>Paused</h2>
+          <div class="actions">
+            <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
+            <button id="btn-pause-levels" class="btn btn-secondary" type="button">Level Select</button>
+            <button id="btn-pause-menu" class="btn btn-secondary" type="button">Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Complete Overlay -->
+      <section id="screen-complete" class="overlay hidden">
+        <div class="panel">
+          <p class="eyebrow">Reef Awakened</p>
+          <h2 id="complete-title">Level Complete</h2>
+          <div class="actions">
+            <button id="btn-next-level" class="btn btn-primary" type="button">Next Level</button>
+            <button id="btn-complete-levels" class="btn btn-secondary" type="button">Level Select</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/particles.js"></script>
+  <script defer src="js/collimator.js"></script>
+  <script defer src="js/player.js"></script>
+  <script defer src="js/levels.js"></script>
+  <script defer src="js/ui.js"></script>
+  <script defer src="js/game.js"></script>
+  <script defer src="js/main.js"></script>
+</body>
+</html>
