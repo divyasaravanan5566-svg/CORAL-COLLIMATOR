@@ -4,16 +4,20 @@
   const CC = (global.CoralCollimator = global.CoralCollimator || {});
 
   const GameState = Object.freeze({
-    MENU: "MENU",
+    MAIN_MENU: "MAIN_MENU",
     LEVEL_SELECT: "LEVEL_SELECT",
     PLAYING: "PLAYING",
     PAUSED: "PAUSED",
-    LEVEL_COMPLETE: "LEVEL_COMPLETE",
+    LEVEL_COMPLETED: "LEVEL_COMPLETED",
+    GAME_OVER: "GAME_OVER",
   });
 
   /**
-   * Centralized game state manager, responsive canvas controller, and main loop.
-   * Phase 2 renders a rich bioluminescent underwater reef environment.
+   * Core HTML5 Canvas game engine:
+   * - requestAnimationFrame loop with separated update(dt) and render()
+   * - Responsive scaling & ResizeObserver
+   * - Keyboard + mouse input handling
+   * - Centralized 6-state manager & reusable game objects
    */
   class Game {
     constructor(canvas) {
@@ -24,7 +28,7 @@
       this.logicalHeight = 720;
       this.dpr = 1;
 
-      this.state = GameState.MENU;
+      this.state = GameState.MAIN_MENU;
       this.lastTime = 0;
       this.elapsedTime = 0;
       this.rafId = null;
@@ -35,17 +39,21 @@
       this.player = new CC.Player();
       this.ui = new CC.UIManager(this);
 
+      // Active level & reusable game objects
       this.activeLevel = null;
+      this.emitterNode = null;
+      this.targetNodes = [];
+      this.obstacleNodes = [];
       this.collimators = [];
       this.gridMetrics = { originX: 0, originY: 0, cellSize: 64 };
 
       this._reefScenery = this._buildReefScenery();
 
-      this._bindCanvasEvents();
+      this._bindInputEvents();
+      this._observeResize();
       this.resize();
-      global.addEventListener("resize", () => this.resize());
 
-      this.setState(GameState.MENU);
+      this.setState(GameState.MAIN_MENU);
     }
 
     setState(nextState) {
@@ -53,17 +61,43 @@
       this.ui.syncState(nextState);
     }
 
+    triggerLevelComplete() {
+      this.audio.playLevelComplete();
+      this.setState(GameState.LEVEL_COMPLETED);
+    }
+
+    triggerGameOver(reason = "The reef chamber lost resonance.") {
+      this.ui.setGameOverReason(reason);
+      this.setState(GameState.GAME_OVER);
+    }
+
     start() {
       if (this.rafId !== null) return;
       this.lastTime = performance.now();
       const tick = (now) => {
-        const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+        const dt = Math.min(0.05, Math.max(0, (now - this.lastTime) / 1000));
         this.lastTime = now;
         this.update(dt);
         this.render();
         this.rafId = requestAnimationFrame(tick);
       };
       this.rafId = requestAnimationFrame(tick);
+    }
+
+    stop() {
+      if (this.rafId !== null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    }
+
+    _observeResize() {
+      const stage = this.canvas.parentElement;
+      if (typeof ResizeObserver !== "undefined" && stage) {
+        this._resizeObserver = new ResizeObserver(() => this.resize());
+        this._resizeObserver.observe(stage);
+      }
+      global.addEventListener("resize", () => this.resize());
     }
 
     resize() {
@@ -81,10 +115,12 @@
       this.player.reset();
       this.particles.clearBursts();
 
-      this.collimators = this.activeLevel.collimators.map(
-        (cfg) => new CC.Collimator(cfg)
-      );
+      this.emitterNode = new CC.EmitterNode(this.activeLevel.emitter);
+      this.targetNodes = this.activeLevel.targets.map((t) => new CC.TargetCoralNode(t));
+      this.obstacleNodes = this.activeLevel.obstacles.map((o) => new CC.ObstacleRock(o.gx, o.gy));
+      this.collimators = this.activeLevel.collimators.map((cfg) => new CC.Collimator(cfg));
 
+      this._syncKeyboardSelection();
       this._computeGridMetrics();
       this.ui.updateHUD(this.activeLevel, this.levels.getTotalLevels());
       this.setState(GameState.PLAYING);
@@ -138,7 +174,24 @@
       };
     }
 
-    _bindCanvasEvents() {
+    _syncKeyboardSelection() {
+      if (this.collimators.length === 0) return;
+      const idx = ((this.player.selectedIndex % this.collimators.length) + this.collimators.length) % this.collimators.length;
+      this.player.selectedIndex = idx;
+      this.collimators.forEach((col, i) => {
+        col.selected = i === idx;
+      });
+    }
+
+    _rotateCollimator(col, stepDeg) {
+      if (!col || !col.rotate(stepDeg)) return;
+      const pos = this.cellToWorld(col.gx, col.gy);
+      this.player.recordMove();
+      this.audio.playRotate();
+      this.particles.emitBurst(pos.x, pos.y, col.color, 16);
+    }
+
+    _bindInputEvents() {
       this.canvas.addEventListener("pointermove", (e) => {
         const pt = this._toLogicalPoint(e.clientX, e.clientY);
         this.player.setPointer(pt.x, pt.y, true);
@@ -157,39 +210,84 @@
         }
       });
 
+      this.canvas.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+      });
+
       this.canvas.addEventListener("pointerdown", (e) => {
         this.audio.unlock();
         if (this.state !== GameState.PLAYING) return;
 
         const pt = this._toLogicalPoint(e.clientX, e.clientY);
-        for (const col of this.collimators) {
+        const stepDeg = e.button === 2 ? -45 : 45;
+
+        this.collimators.forEach((col, idx) => {
           const pos = this.cellToWorld(col.gx, col.gy);
           if (Math.hypot(pt.x - pos.x, pt.y - pos.y) <= 28) {
-            if (col.rotate(45)) {
-              this.player.recordMove();
-              this.audio.playRotate();
-              this.particles.emitBurst(pos.x, pos.y, col.color, 16);
-            }
-            break;
+            this.player.selectedIndex = idx;
+            this._syncKeyboardSelection();
+            this._rotateCollimator(col, stepDeg);
           }
-        }
+        });
       });
 
       global.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") {
+        const key = e.key.toLowerCase();
+
+        if (key === "m") {
+          this.ui.toggleMuteUI();
+          return;
+        }
+
+        if (e.key === "Escape" || key === "p") {
           if (this.state === GameState.PLAYING) {
             this.setState(GameState.PAUSED);
           } else if (this.state === GameState.PAUSED) {
             this.setState(GameState.PLAYING);
           }
+          return;
+        }
+
+        if (this.state !== GameState.PLAYING) return;
+
+        if (key === "r") {
+          this.restartLevel();
+          return;
+        }
+
+        if (e.key === "ArrowRight" || e.key === "ArrowDown" || key === "d" || key === "s") {
+          e.preventDefault();
+          this.player.selectedIndex += 1;
+          this._syncKeyboardSelection();
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowUp" || key === "a" || key === "w") {
+          e.preventDefault();
+          this.player.selectedIndex -= 1;
+          this._syncKeyboardSelection();
+        } else if (e.key === " " || e.key === "Enter" || key === "e") {
+          e.preventDefault();
+          this.audio.unlock();
+          this._rotateCollimator(this.collimators[this.player.selectedIndex], 45);
+        } else if (key === "q") {
+          e.preventDefault();
+          this.audio.unlock();
+          this._rotateCollimator(this.collimators[this.player.selectedIndex], -45);
         }
       });
     }
 
     update(dt) {
       if (this.state === GameState.PAUSED) return;
+
       this.elapsedTime += dt;
       this.particles.update(dt);
+      this.player.update(dt);
+
+      if (this.state === GameState.PLAYING && this.activeLevel) {
+        if (this.emitterNode) this.emitterNode.update(dt);
+        for (const target of this.targetNodes) target.update(dt);
+        for (const obs of this.obstacleNodes) obs.update(dt);
+        for (const col of this.collimators) col.update(dt);
+      }
     }
 
     render() {
@@ -206,7 +304,12 @@
       this._renderReefFlora(ctx);
       this.particles.render(ctx);
 
-      if (this.activeLevel && this.state !== GameState.MENU && this.state !== GameState.LEVEL_SELECT) {
+      const showBoard =
+        this.activeLevel &&
+        this.state !== GameState.MAIN_MENU &&
+        this.state !== GameState.LEVEL_SELECT;
+
+      if (showBoard) {
         this._renderLevelScene(ctx);
         this.player.render(ctx);
       }
@@ -235,7 +338,6 @@
       const w = this.logicalWidth;
       const h = this.logicalHeight;
 
-      // Deep navy ocean gradient
       const bg = ctx.createLinearGradient(0, 0, 0, h);
       bg.addColorStop(0, "#051b33");
       bg.addColorStop(0.45, "#031225");
@@ -243,7 +345,6 @@
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
-      // Subtle atmospheric bioluminescent horizon glow
       const glow = ctx.createRadialGradient(w * 0.5, h * 0.42, 40, w * 0.5, h * 0.48, w * 0.65);
       glow.addColorStop(0, "rgba(20, 130, 155, 0.14)");
       glow.addColorStop(0.6, "rgba(8, 52, 84, 0.08)");
@@ -286,7 +387,6 @@
       const w = this.logicalWidth;
       const h = this.logicalHeight;
 
-      // Far ridge silhouette
       ctx.fillStyle = "rgba(4, 24, 44, 0.72)";
       ctx.beginPath();
       ctx.moveTo(0, h);
@@ -297,7 +397,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Midground sea floor
       const floorGrad = ctx.createLinearGradient(0, h - 90, 0, h);
       floorGrad.addColorStop(0, "rgba(6, 33, 56, 0.85)");
       floorGrad.addColorStop(1, "#020b16");
@@ -315,7 +414,6 @@
     _renderReefFlora(ctx) {
       const t = this.elapsedTime;
 
-      // Swaying bioluminescent kelp fronds
       for (const cluster of this._reefScenery.kelpClusters) {
         for (let i = 0; i < cluster.fronds; i++) {
           const baseX = cluster.x + (i - 1) * 18;
@@ -346,7 +444,6 @@
           );
           ctx.stroke();
 
-          // Glowing tip node
           ctx.fillStyle = "#b8fff8";
           ctx.beginPath();
           ctx.arc(baseX + sway, cluster.baseY - height, 3.2, 0, Math.PI * 2);
@@ -355,7 +452,6 @@
         }
       }
 
-      // Glowing cyan & turquoise coral formations
       for (const coral of this._reefScenery.coralClusters) {
         this._drawCoralFormation(ctx, coral.x, coral.y, coral.scale, coral.color, t);
       }
@@ -398,11 +494,10 @@
     _renderLevelScene(ctx) {
       const level = this.activeLevel;
       const { originX, originY, cellSize } = this.gridMetrics;
-      const t = this.elapsedTime;
+      const cellToWorld = (gx, gy) => this.cellToWorld(gx, gy);
 
       ctx.save();
 
-      // Soft reef chamber glow behind active playfield
       const centerX = originX + (level.cols * cellSize) / 2;
       const centerY = originY + (level.rows * cellSize) / 2;
       const chamberGlow = ctx.createRadialGradient(
@@ -420,7 +515,6 @@
       ctx.arc(centerX, centerY, Math.max(level.cols, level.rows) * cellSize * 0.68, 0, Math.PI * 2);
       ctx.fill();
 
-      // Subtle glowing reef-stone node dots instead of plain grid lines
       for (let r = 0; r < level.rows; r++) {
         for (let c = 0; c < level.cols; c++) {
           const pos = this.cellToWorld(c, r);
@@ -431,145 +525,21 @@
         }
       }
 
-      // Organic sculpted sea-rock obstacles (no plain rectangles)
-      for (const obs of level.obstacles) {
-        this._drawSeaRock(ctx, obs.gx, obs.gy, cellSize);
+      for (const obs of this.obstacleNodes) {
+        obs.render(ctx, cellToWorld, cellSize);
       }
 
-      // Glowing crystal light emitter
-      this._drawEmitter(ctx, level.emitter, t);
-
-      // Bioluminescent coral target polyps
-      for (const target of level.targets) {
-        this._drawCoralTarget(ctx, target, t);
+      if (this.emitterNode) {
+        this.emitterNode.render(ctx, cellToWorld);
       }
 
-      // Crystal collimators
+      for (const target of this.targetNodes) {
+        target.render(ctx, cellToWorld);
+      }
+
       for (const col of this.collimators) {
-        col.render(ctx, (gx, gy) => this.cellToWorld(gx, gy), t);
+        col.render(ctx, cellToWorld);
       }
-
-      ctx.restore();
-    }
-
-    _drawSeaRock(ctx, gx, gy, cellSize) {
-      const pos = this.cellToWorld(gx, gy);
-      const r = cellSize * 0.38;
-
-      ctx.save();
-      ctx.translate(pos.x, pos.y);
-
-      const rockGrad = ctx.createLinearGradient(-r, -r, r, r);
-      rockGrad.addColorStop(0, "#194360");
-      rockGrad.addColorStop(0.55, "#0d283d");
-      rockGrad.addColorStop(1, "#061523");
-
-      ctx.fillStyle = rockGrad;
-      ctx.strokeStyle = "rgba(86, 224, 212, 0.28)";
-      ctx.lineWidth = 1.5;
-
-      ctx.beginPath();
-      ctx.moveTo(0, -r * 0.95);
-      ctx.lineTo(r * 0.72, -r * 0.55);
-      ctx.lineTo(r * 0.96, r * 0.18);
-      ctx.lineTo(r * 0.54, r * 0.86);
-      ctx.lineTo(-r * 0.48, r * 0.92);
-      ctx.lineTo(-r * 0.94, r * 0.25);
-      ctx.lineTo(-r * 0.68, -r * 0.62);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Subtle bioluminescent moss accent
-      ctx.fillStyle = "rgba(56, 232, 212, 0.35)";
-      ctx.beginPath();
-      ctx.arc(-r * 0.22, -r * 0.45, r * 0.16, 0, Math.PI * 2);
-      ctx.arc(r * 0.12, -r * 0.55, r * 0.11, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.restore();
-    }
-
-    _drawEmitter(ctx, emitter, t) {
-      const pos = this.cellToWorld(emitter.gx, emitter.gy);
-      const pulse = 0.85 + 0.15 * Math.sin(t * 3.2);
-
-      ctx.save();
-      ctx.translate(pos.x, pos.y);
-
-      const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 38);
-      glow.addColorStop(0, "rgba(180, 255, 248, 0.7)");
-      glow.addColorStop(0.45, "rgba(56, 232, 212, 0.32)");
-      glow.addColorStop(1, "rgba(56, 232, 212, 0)");
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(0, 0, 38, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Rotating energy ring
-      ctx.save();
-      ctx.rotate(t * 0.9);
-      ctx.strokeStyle = "rgba(120, 255, 244, 0.65)";
-      ctx.lineWidth = 1.6;
-      ctx.setLineDash([7, 6]);
-      ctx.beginPath();
-      ctx.arc(0, 0, 22, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-
-      // Glowing pearl core
-      ctx.shadowColor = emitter.color;
-      ctx.shadowBlur = 16 * pulse;
-      ctx.fillStyle = "#d8fffb";
-      ctx.beginPath();
-      ctx.arc(0, 0, 12, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.restore();
-    }
-
-    _drawCoralTarget(ctx, target, t) {
-      const pos = this.cellToWorld(target.gx, target.gy);
-      const pulse = 0.85 + 0.15 * Math.sin(t * 2.4 + target.gx);
-
-      ctx.save();
-      ctx.translate(pos.x, pos.y);
-
-      const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 34);
-      aura.addColorStop(0, "rgba(255, 122, 107, 0.36)");
-      aura.addColorStop(1, "rgba(255, 122, 107, 0)");
-      ctx.fillStyle = aura;
-      ctx.beginPath();
-      ctx.arc(0, 0, 34, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Organic multi-petal coral polyp
-      ctx.strokeStyle = target.color;
-      ctx.lineWidth = 2.4;
-      ctx.shadowColor = target.color;
-      ctx.shadowBlur = 12 * pulse;
-
-      const petals = 6;
-      for (let i = 0; i < petals; i++) {
-        const a = (Math.PI * 2 * i) / petals + Math.sin(t * 1.4 + i) * 0.06;
-        const px = Math.cos(a) * 18;
-        const py = Math.sin(a) * 18;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(px, py);
-        ctx.stroke();
-
-        ctx.fillStyle = "#ffb8ad";
-        ctx.beginPath();
-        ctx.arc(px, py, 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      ctx.fillStyle = "#16293d";
-      ctx.beginPath();
-      ctx.arc(0, 0, 8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
 
       ctx.restore();
     }

@@ -18,8 +18,10 @@
       this.screenLevels = document.getElementById("screen-levels");
       this.screenPause = document.getElementById("screen-pause");
       this.screenComplete = document.getElementById("screen-complete");
+      this.screenGameOver = document.getElementById("screen-gameover");
       this.levelGrid = document.getElementById("level-grid");
       this.completeTitle = document.getElementById("complete-title");
+      this.gameOverReason = document.getElementById("gameover-reason");
 
       this.btnPlay = document.getElementById("btn-play");
       this.btnLevels = document.getElementById("btn-levels");
@@ -32,6 +34,9 @@
       this.btnPauseMenu = document.getElementById("btn-pause-menu");
       this.btnNextLevel = document.getElementById("btn-next-level");
       this.btnCompleteLevels = document.getElementById("btn-complete-levels");
+      this.btnRetry = document.getElementById("btn-retry");
+      this.btnGameOverLevels = document.getElementById("btn-gameover-levels");
+      this.btnGameOverMenu = document.getElementById("btn-gameover-menu");
 
       this._bindEvents();
       this.renderLevelSelect();
@@ -50,13 +55,11 @@
 
       this.btnLevelsBack.addEventListener("click", () => {
         this.game.audio.playClick();
-        this.game.setState(CC.GameState.MENU);
+        this.game.setState(CC.GameState.MAIN_MENU);
       });
 
       this.btnMute.addEventListener("click", () => {
-        const muted = this.game.audio.toggleMute();
-        this.btnMute.textContent = muted ? "Sound: Off" : "Sound: On";
-        if (!muted) this.game.audio.playClick();
+        this.toggleMuteUI();
       });
 
       this.btnRestart.addEventListener("click", () => {
@@ -81,7 +84,7 @@
 
       this.btnPauseMenu.addEventListener("click", () => {
         this.game.audio.playClick();
-        this.game.setState(CC.GameState.MENU);
+        this.game.setState(CC.GameState.MAIN_MENU);
       });
 
       this.btnNextLevel.addEventListener("click", () => {
@@ -93,6 +96,27 @@
         this.game.audio.playClick();
         this.game.setState(CC.GameState.LEVEL_SELECT);
       });
+
+      this.btnRetry.addEventListener("click", () => {
+        this.game.audio.playClick();
+        this.game.restartLevel();
+      });
+
+      this.btnGameOverLevels.addEventListener("click", () => {
+        this.game.audio.playClick();
+        this.game.setState(CC.GameState.LEVEL_SELECT);
+      });
+
+      this.btnGameOverMenu.addEventListener("click", () => {
+        this.game.audio.playClick();
+        this.game.setState(CC.GameState.MAIN_MENU);
+      });
+    }
+
+    toggleMuteUI() {
+      const muted = this.game.audio.toggleMute();
+      this.btnMute.textContent = muted ? "Sound: Off" : "Sound: On";
+      if (!muted) this.game.audio.playClick();
     }
 
     renderLevelSelect() {
@@ -121,17 +145,28 @@
       this.hudLevelName.textContent = level.name;
     }
 
+    setGameOverReason(reason) {
+      if (this.gameOverReason && reason) {
+        this.gameOverReason.textContent = reason;
+      }
+    }
+
     syncState(state) {
       const S = CC.GameState;
-      this.screenMenu.classList.toggle("hidden", state !== S.MENU);
+      this.screenMenu.classList.toggle("hidden", state !== S.MAIN_MENU);
       this.screenLevels.classList.toggle("hidden", state !== S.LEVEL_SELECT);
       this.screenPause.classList.toggle("hidden", state !== S.PAUSED);
-      this.screenComplete.classList.toggle("hidden", state !== S.LEVEL_COMPLETE);
+      this.screenComplete.classList.toggle("hidden", state !== S.LEVEL_COMPLETED);
+      this.screenGameOver.classList.toggle("hidden", state !== S.GAME_OVER);
 
-      const showHud = state === S.PLAYING || state === S.PAUSED || state === S.LEVEL_COMPLETE;
+      const showHud =
+        state === S.PLAYING ||
+        state === S.PAUSED ||
+        state === S.LEVEL_COMPLETED ||
+        state === S.GAME_OVER;
       this.hud.classList.toggle("hidden", !showHud);
 
-      if (state === S.LEVEL_COMPLETE) {
+      if (state === S.LEVEL_COMPLETED) {
         const hasNext = this.game.levels.hasNextLevel();
         this.btnNextLevel.classList.toggle("hidden", !hasNext);
         this.completeTitle.textContent = hasNext ? "Level Complete" : "All 6 Levels Complete!";

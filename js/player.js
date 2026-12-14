@@ -4,26 +4,32 @@
   const CC = (global.CoralCollimator = global.CoralCollimator || {});
 
   /**
-   * Handles player pointer & keyboard interaction state for selecting/rotating collimators.
-   * Phase 1 provides clean input tracking and cursor highlight foundation.
+   * Handles player pointer & keyboard interaction state with delta-time-smoothed reticle movement.
    */
   class Player {
     constructor() {
-      this.pointerX = 0;
-      this.pointerY = 0;
+      this.x = 640;
+      this.y = 360;
+      this.targetX = 640;
+      this.targetY = 360;
       this.pointerActive = false;
-      this.selectedCollimatorId = null;
+      this.selectedIndex = 0;
       this.moves = 0;
+      this.pulseAge = 0;
     }
 
     reset() {
-      this.selectedCollimatorId = null;
+      this.selectedIndex = 0;
       this.moves = 0;
     }
 
     setPointer(x, y, active = true) {
-      this.pointerX = x;
-      this.pointerY = y;
+      if (!this.pointerActive && active) {
+        this.x = x;
+        this.y = y;
+      }
+      this.targetX = x;
+      this.targetY = y;
       this.pointerActive = active;
     }
 
@@ -31,13 +37,23 @@
       this.moves += 1;
     }
 
+    update(dt) {
+      this.pulseAge += dt;
+      if (!this.pointerActive) return;
+
+      const factor = 1 - Math.exp(-24 * dt);
+      this.x += (this.targetX - this.x) * factor;
+      this.y += (this.targetY - this.y) * factor;
+    }
+
     render(ctx) {
       if (!this.pointerActive) return;
 
+      const radius = 9 + Math.sin(this.pulseAge * 4) * 1.5;
       ctx.save();
       ctx.beginPath();
-      ctx.arc(this.pointerX, this.pointerY, 10, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(56, 232, 212, 0.45)";
+      ctx.arc(this.x, this.y, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(89, 243, 226, 0.55)";
       ctx.lineWidth = 1.5;
       ctx.stroke();
       ctx.restore();
