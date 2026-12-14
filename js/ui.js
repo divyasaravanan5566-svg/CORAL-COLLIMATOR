@@ -128,8 +128,9 @@
         const card = document.createElement("button");
         card.type = "button";
         card.className = "level-card";
+        const doneMark = this.game.levels.isCompleted(level.levelNumber) ? " ✓" : "";
         card.innerHTML = `
-          <span class="level-card-num">Level ${level.id}</span>
+          <span class="level-card-num">Level ${level.levelNumber} · ${level.difficulty}${doneMark}</span>
           <span class="level-card-name">${level.name}</span>
         `;
         card.addEventListener("click", () => {
@@ -142,7 +143,7 @@
 
     updateHUD(level, total) {
       if (!level) return;
-      this.hudLevelLabel.textContent = `Level ${level.id} / ${total}`;
+      this.hudLevelLabel.textContent = `Level ${level.levelNumber} / ${total} · ${level.difficulty}`;
       this.hudLevelName.textContent = level.name;
       this.updateAccuracy(0);
     }
@@ -173,6 +174,10 @@
         state === S.LEVEL_COMPLETED ||
         state === S.GAME_OVER;
       this.hud.classList.toggle("hidden", !showHud);
+
+      if (state === S.LEVEL_SELECT) {
+        this.renderLevelSelect();
+      }
 
       if (state === S.LEVEL_COMPLETED) {
         const hasNext = this.game.levels.hasNextLevel();

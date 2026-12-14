@@ -69,6 +69,7 @@
     }
 
     triggerLevelComplete() {
+      this.levels.markCurrentCompleted();
       this.audio.playLevelComplete();
       this.setState(GameState.LEVEL_COMPLETED);
     }
@@ -118,30 +119,28 @@
 
     startLevel(index) {
       if (!this.levels.setCurrentIndex(index)) return;
-      this.activeLevel = this.levels.getCurrentLevel();
+      const instance = this.levels.loadCurrentInstance();
+      if (!instance) return;
+
+      this.activeLevel = instance.config;
       this.player.reset();
+      this.player.selectedIndex = this.activeLevel.playerStart?.selectedIndex || 0;
       this.particles.clearBursts();
 
-      this.emitterNode = new CC.ParticleEmitter(this.activeLevel.emitter);
+      this.emitterNode = instance.emitter;
       this.beamSegments = [];
       this.beamPhase = 0;
       this.alignmentAccuracy = 0;
-      this.targetNodes = this.activeLevel.targets.map((t) => new CC.TargetAperture(t));
-      this.obstacleNodes = this.activeLevel.obstacles.map((o) => new CC.ObstacleRock(o.gx, o.gy));
-      this.collimators = this.activeLevel.collimators.map((cfg) => new CC.Collimator(cfg));
-      this.fragilePayloads = (this.activeLevel.fragilePayloads || []).map(
-        (cfg) => new CC.FragileCrystalPayload(cfg)
-      );
-      this.tiltingBeams = (this.activeLevel.tiltingBeams || []).map(
-        (cfg) => new CC.TiltingBeam(cfg)
-      );
-      this.tideBarriers = (this.activeLevel.tideBarriers || []).map(
-        (cfg) => new CC.CalcifyingTideBarrier(cfg)
-      );
+      this.targetNodes = instance.targets;
+      this.obstacleNodes = instance.obstacles;
+      this.collimators = instance.collimators;
+      this.fragilePayloads = instance.fragilePayloads;
+      this.tiltingBeams = instance.tiltingBeams;
+      this.tideBarriers = instance.tideBarriers;
 
       this.adjustableNodes = [
         ...(this.emitterNode.adjustable ? [this.emitterNode] : []),
-        ...this.collimators,
+        ...this.collimators.filter((c) => !c.locked),
       ];
 
       this._syncKeyboardSelection();
@@ -349,7 +348,7 @@
         for (const target of this.targetNodes) target.update(dt);
         for (const payload of this.fragilePayloads) {
           payload.update(dt);
-          if (payload.shattered) {
+          if (this.activeLevel.loseConditions?.shatterOnFragileHit && payload.shattered) {
             const pos = this.cellToWorld(payload.gx, payload.gy);
             this.particles.emitBurst(pos.x, pos.y, "#ff7a6b", 24);
             this.triggerGameOver("A fragile crystal payload shattered under the beam.");
@@ -357,7 +356,13 @@
           }
         }
 
-        if (this.targetNodes.length > 0 && this.targetNodes.every((t) => t.awakened)) {
+        const winCfg = this.activeLevel.winConditions || {};
+        const targetsOk = winCfg.requireAllTargets
+          ? this.targetNodes.length > 0 && this.targetNodes.every((t) => t.awakened)
+          : this.targetNodes.some((t) => t.awakened);
+        const accuracyOk = this.alignmentAccuracy >= (winCfg.minAccuracy ?? 0);
+
+        if (targetsOk && accuracyOk) {
           this.triggerLevelComplete();
         }
       }
@@ -410,16 +415,22 @@
     _renderOceanBackdrop(ctx) {
       const w = this.logicalWidth;
       const h = this.logicalHeight;
+      const bgCfg = this.activeLevel?.background || {
+        topColor: "#051b33",
+        midColor: "#031225",
+        bottomColor: "#010812",
+        glowColor: "rgba(20, 130, 155, 0.14)",
+      };
 
       const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, "#051b33");
-      bg.addColorStop(0.45, "#031225");
-      bg.addColorStop(1, "#010812");
+      bg.addColorStop(0, bgCfg.topColor);
+      bg.addColorStop(0.45, bgCfg.midColor);
+      bg.addColorStop(1, bgCfg.bottomColor);
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
       const glow = ctx.createRadialGradient(w * 0.5, h * 0.42, 40, w * 0.5, h * 0.48, w * 0.65);
-      glow.addColorStop(0, "rgba(20, 130, 155, 0.14)");
+      glow.addColorStop(0, bgCfg.glowColor);
       glow.addColorStop(0.6, "rgba(8, 52, 84, 0.08)");
       glow.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = glow;

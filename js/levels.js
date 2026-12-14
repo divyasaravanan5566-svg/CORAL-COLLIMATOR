@@ -4,53 +4,117 @@
   const CC = (global.CoralCollimator = global.CoralCollimator || {});
 
   /**
-   * Six deterministic, solvable level definitions.
-   * Every level can be solved cleanly using 45-degree rotations and tide timing.
+   * Reusable six-level configuration schema.
+   * Each level defines metadata, background palette, starting state, puzzle objects,
+   * tide barrier settings, and explicit win/lose conditions.
    */
   const LEVELS = [
     {
+      levelNumber: 1,
       id: 1,
       name: "Tidal Awakening",
+      difficulty: "Introductory",
       subtitle: "Align the two-node collimator to focus the beam into the coral aperture.",
       cols: 9,
       rows: 5,
-      emitter: { gx: 1, gy: 2, angleDeg: 0, color: "#38e8d4", adjustable: true },
-      targets: [{ gx: 7, gy: 2, color: "#ff7a6b" }],
+      background: {
+        topColor: "#06213d",
+        midColor: "#03152a",
+        bottomColor: "#010914",
+        glowColor: "rgba(30, 165, 190, 0.16)",
+        rayAlpha: 0.055,
+      },
+      playerStart: { gx: 4, gy: 2, selectedIndex: 1 },
       collimators: [{ id: "c1", gx: 4, gy: 2, angleDeg: 45, type: "two-node" }],
-      fragilePayloads: [],
-      tiltingBeams: [],
-      tideBarriers: [],
+      beamConfig: {
+        emitter: { gx: 1, gy: 2, angleDeg: 0, color: "#38e8d4", adjustable: true, beamWidth: 10 },
+        tiltingBeams: [],
+        maxBounces: 8,
+      },
+      targets: [{ gx: 7, gy: 2, color: "#ff7a6b", apertureRadius: 19 }],
+      crystalPayloads: {
+        items: [],
+        drainRate: 0.65,
+        recoveryRate: 0.25,
+      },
       obstacles: [],
+      tideBarrierSettings: {
+        barriers: [],
+        defaultCycleSpeed: 0.8,
+      },
+      winConditions: {
+        requireAllTargets: true,
+        requireCollimated: true,
+        minAccuracy: 70,
+      },
+      loseConditions: {
+        shatterOnFragileHit: true,
+        maxMoves: null,
+      },
     },
     {
+      levelNumber: 2,
       id: 2,
       name: "Refracting Shelf",
+      difficulty: "Easy",
       subtitle: "Bounce the beam past the calcifying tide barrier without shattering the crystal.",
       cols: 9,
       rows: 5,
-      emitter: { gx: 1, gy: 1, angleDeg: 0, color: "#38e8d4", adjustable: true },
-      targets: [{ gx: 7, gy: 3, color: "#ff7a6b" }],
+      background: {
+        topColor: "#051d38",
+        midColor: "#031225",
+        bottomColor: "#010812",
+        glowColor: "rgba(22, 145, 175, 0.15)",
+        rayAlpha: 0.05,
+      },
+      playerStart: { gx: 4, gy: 1, selectedIndex: 1 },
       collimators: [
         { id: "c1", gx: 4, gy: 1, angleDeg: 0, type: "mirror" },
         { id: "c2", gx: 4, gy: 3, angleDeg: 0, type: "mirror" },
         { id: "c3", gx: 6, gy: 3, angleDeg: 45, type: "two-node" },
       ],
-      fragilePayloads: [{ gx: 6, gy: 1 }],
-      tiltingBeams: [],
-      tideBarriers: [{ gx: 4, gy: 2, cycleSpeed: 0.9, phase: 0 }],
+      beamConfig: {
+        emitter: { gx: 1, gy: 1, angleDeg: 0, color: "#38e8d4", adjustable: true, beamWidth: 10 },
+        tiltingBeams: [],
+        maxBounces: 10,
+      },
+      targets: [{ gx: 7, gy: 3, color: "#ff7a6b", apertureRadius: 19 }],
+      crystalPayloads: {
+        items: [{ gx: 6, gy: 1, color: "#a594ff", integrity: 1 }],
+        drainRate: 0.65,
+        recoveryRate: 0.25,
+      },
       obstacles: [{ gx: 2, gy: 3 }],
+      tideBarrierSettings: {
+        barriers: [{ gx: 4, gy: 2, cycleSpeed: 0.9, phase: 0 }],
+        defaultCycleSpeed: 0.9,
+      },
+      winConditions: {
+        requireAllTargets: true,
+        requireCollimated: true,
+        minAccuracy: 70,
+      },
+      loseConditions: {
+        shatterOnFragileHit: true,
+        maxMoves: null,
+      },
     },
     {
+      levelNumber: 3,
       id: 3,
       name: "Twin Polyps",
+      difficulty: "Medium",
       subtitle: "Split the current and collimate both branches into the twin apertures.",
       cols: 10,
       rows: 6,
-      emitter: { gx: 1, gy: 2, angleDeg: 0, color: "#38e8d4", adjustable: true },
-      targets: [
-        { gx: 8, gy: 1, color: "#ff7a6b" },
-        { gx: 8, gy: 4, color: "#ff7a6b" },
-      ],
+      background: {
+        topColor: "#06233f",
+        midColor: "#031326",
+        bottomColor: "#010812",
+        glowColor: "rgba(28, 150, 180, 0.15)",
+        rayAlpha: 0.05,
+      },
+      playerStart: { gx: 4, gy: 1, selectedIndex: 2 },
       collimators: [
         { id: "c1", gx: 4, gy: 2, angleDeg: 0, type: "splitter", locked: true },
         { id: "c2", gx: 4, gy: 1, angleDeg: 90, type: "mirror" },
@@ -58,43 +122,101 @@
         { id: "c4", gx: 6, gy: 1, angleDeg: 45, type: "two-node" },
         { id: "c5", gx: 6, gy: 4, angleDeg: 45, type: "two-node" },
       ],
-      fragilePayloads: [{ gx: 5, gy: 3 }],
-      tiltingBeams: [{ gx: 2, gy: 5, baseAngleDeg: -35, tiltAmplitudeDeg: 20, tiltSpeed: 1.1 }],
-      tideBarriers: [],
+      beamConfig: {
+        emitter: { gx: 1, gy: 2, angleDeg: 0, color: "#38e8d4", adjustable: true, beamWidth: 10 },
+        tiltingBeams: [{ gx: 2, gy: 5, baseAngleDeg: -35, tiltAmplitudeDeg: 20, tiltSpeed: 1.1 }],
+        maxBounces: 10,
+      },
+      targets: [
+        { gx: 8, gy: 1, color: "#ff7a6b", apertureRadius: 19 },
+        { gx: 8, gy: 4, color: "#ff7a6b", apertureRadius: 19 },
+      ],
+      crystalPayloads: {
+        items: [{ gx: 5, gy: 3, color: "#a594ff", integrity: 1 }],
+        drainRate: 0.65,
+        recoveryRate: 0.25,
+      },
       obstacles: [{ gx: 5, gy: 2 }],
+      tideBarrierSettings: {
+        barriers: [],
+        defaultCycleSpeed: 0.9,
+      },
+      winConditions: {
+        requireAllTargets: true,
+        requireCollimated: true,
+        minAccuracy: 75,
+      },
+      loseConditions: {
+        shatterOnFragileHit: true,
+        maxMoves: null,
+      },
     },
     {
+      levelNumber: 4,
       id: 4,
       name: "Kelp Labyrinth",
+      difficulty: "Challenging",
       subtitle: "Route the upward beam around sea-stacks and time the tide barrier.",
       cols: 10,
       rows: 6,
-      emitter: { gx: 1, gy: 4, angleDeg: 270, color: "#38e8d4", adjustable: true },
-      targets: [{ gx: 8, gy: 1, color: "#ff7a6b" }],
+      background: {
+        topColor: "#041a33",
+        midColor: "#021022",
+        bottomColor: "#010710",
+        glowColor: "rgba(18, 130, 155, 0.14)",
+        rayAlpha: 0.045,
+      },
+      playerStart: { gx: 1, gy: 1, selectedIndex: 1 },
       collimators: [
         { id: "c1", gx: 1, gy: 1, angleDeg: 90, type: "mirror" },
         { id: "c2", gx: 4, gy: 1, angleDeg: 45, type: "two-node" },
       ],
-      fragilePayloads: [{ gx: 1, gy: 0 }],
-      tiltingBeams: [],
-      tideBarriers: [{ gx: 6, gy: 1, cycleSpeed: 0.95, phase: 0.6 }],
+      beamConfig: {
+        emitter: { gx: 1, gy: 4, angleDeg: 270, color: "#38e8d4", adjustable: true, beamWidth: 10 },
+        tiltingBeams: [],
+        maxBounces: 10,
+      },
+      targets: [{ gx: 8, gy: 1, color: "#ff7a6b", apertureRadius: 19 }],
+      crystalPayloads: {
+        items: [{ gx: 1, gy: 0, color: "#a594ff", integrity: 1 }],
+        drainRate: 0.7,
+        recoveryRate: 0.25,
+      },
       obstacles: [
         { gx: 3, gy: 2 },
         { gx: 3, gy: 3 },
         { gx: 7, gy: 3 },
       ],
+      tideBarrierSettings: {
+        barriers: [{ gx: 6, gy: 1, cycleSpeed: 0.95, phase: 0.6 }],
+        defaultCycleSpeed: 0.95,
+      },
+      winConditions: {
+        requireAllTargets: true,
+        requireCollimated: true,
+        minAccuracy: 75,
+      },
+      loseConditions: {
+        shatterOnFragileHit: true,
+        maxMoves: null,
+      },
     },
     {
+      levelNumber: 5,
       id: 5,
       name: "Prismatic Trench",
+      difficulty: "Hard",
       subtitle: "Split the beam across the trench and collimate both chambers.",
       cols: 11,
       rows: 6,
-      emitter: { gx: 1, gy: 3, angleDeg: 0, color: "#38e8d4", adjustable: true },
-      targets: [
-        { gx: 9, gy: 1, color: "#ff7a6b" },
-        { gx: 9, gy: 5, color: "#ff7a6b" },
-      ],
+      background: {
+        topColor: "#03162b",
+        midColor: "#020e1e",
+        bottomColor: "#01060e",
+        glowColor: "rgba(24, 125, 165, 0.14)",
+        rayAlpha: 0.04,
+      },
+      playerStart: { gx: 3, gy: 1, selectedIndex: 2 },
       collimators: [
         { id: "c1", gx: 3, gy: 3, angleDeg: 0, type: "splitter", locked: true },
         { id: "c2", gx: 3, gy: 1, angleDeg: 90, type: "mirror" },
@@ -102,27 +224,58 @@
         { id: "c4", gx: 6, gy: 1, angleDeg: 45, type: "two-node" },
         { id: "c5", gx: 6, gy: 5, angleDeg: 45, type: "two-node" },
       ],
-      fragilePayloads: [{ gx: 4, gy: 2 }, { gx: 4, gy: 4 }],
-      tiltingBeams: [{ gx: 2, gy: 0, baseAngleDeg: 25, tiltAmplitudeDeg: 18, tiltSpeed: 1.3 }],
-      tideBarriers: [{ gx: 7, gy: 5, cycleSpeed: 0.8, phase: 0.5 }],
+      beamConfig: {
+        emitter: { gx: 1, gy: 3, angleDeg: 0, color: "#38e8d4", adjustable: true, beamWidth: 10 },
+        tiltingBeams: [{ gx: 2, gy: 0, baseAngleDeg: 25, tiltAmplitudeDeg: 18, tiltSpeed: 1.3 }],
+        maxBounces: 12,
+      },
+      targets: [
+        { gx: 9, gy: 1, color: "#ff7a6b", apertureRadius: 19 },
+        { gx: 9, gy: 5, color: "#ff7a6b", apertureRadius: 19 },
+      ],
+      crystalPayloads: {
+        items: [
+          { gx: 4, gy: 2, color: "#a594ff", integrity: 1 },
+          { gx: 4, gy: 4, color: "#a594ff", integrity: 1 },
+        ],
+        drainRate: 0.75,
+        recoveryRate: 0.25,
+      },
       obstacles: [
         { gx: 5, gy: 3 },
         { gx: 7, gy: 2 },
         { gx: 7, gy: 4 },
       ],
+      tideBarrierSettings: {
+        barriers: [{ gx: 7, gy: 5, cycleSpeed: 0.8, phase: 0.5 }],
+        defaultCycleSpeed: 0.8,
+      },
+      winConditions: {
+        requireAllTargets: true,
+        requireCollimated: true,
+        minAccuracy: 80,
+      },
+      loseConditions: {
+        shatterOnFragileHit: true,
+        maxMoves: null,
+      },
     },
     {
+      levelNumber: 6,
       id: 6,
       name: "Heart of the Atoll",
+      difficulty: "Master",
       subtitle: "Harmonize all three beams to awaken the central sanctuary.",
       cols: 11,
       rows: 7,
-      emitter: { gx: 1, gy: 3, angleDeg: 0, color: "#38e8d4", adjustable: true },
-      targets: [
-        { gx: 9, gy: 1, color: "#ff7a6b" },
-        { gx: 9, gy: 3, color: "#ff7a6b" },
-        { gx: 9, gy: 5, color: "#ff7a6b" },
-      ],
+      background: {
+        topColor: "#041b36",
+        midColor: "#021024",
+        bottomColor: "#01060f",
+        glowColor: "rgba(42, 185, 195, 0.18)",
+        rayAlpha: 0.06,
+      },
+      playerStart: { gx: 3, gy: 1, selectedIndex: 2 },
       collimators: [
         { id: "c1", gx: 3, gy: 3, angleDeg: 0, type: "splitter", triSplitter: true, locked: true },
         { id: "c2", gx: 3, gy: 1, angleDeg: 90, type: "mirror" },
@@ -131,28 +284,101 @@
         { id: "c5", gx: 6, gy: 3, angleDeg: 45, type: "two-node" },
         { id: "c6", gx: 6, gy: 5, angleDeg: 45, type: "two-node" },
       ],
-      fragilePayloads: [{ gx: 5, gy: 2 }],
-      tiltingBeams: [
-        { gx: 2, gy: 0, baseAngleDeg: 35, tiltAmplitudeDeg: 15, tiltSpeed: 1.0 },
-        { gx: 2, gy: 6, baseAngleDeg: -35, tiltAmplitudeDeg: 15, tiltSpeed: 1.0 },
+      beamConfig: {
+        emitter: { gx: 1, gy: 3, angleDeg: 0, color: "#38e8d4", adjustable: true, beamWidth: 10 },
+        tiltingBeams: [
+          { gx: 2, gy: 0, baseAngleDeg: 35, tiltAmplitudeDeg: 15, tiltSpeed: 1.0 },
+          { gx: 2, gy: 6, baseAngleDeg: -35, tiltAmplitudeDeg: 15, tiltSpeed: 1.0 },
+        ],
+        maxBounces: 12,
+      },
+      targets: [
+        { gx: 9, gy: 1, color: "#ff7a6b", apertureRadius: 19 },
+        { gx: 9, gy: 3, color: "#ff7a6b", apertureRadius: 19 },
+        { gx: 9, gy: 5, color: "#ff7a6b", apertureRadius: 19 },
       ],
-      tideBarriers: [
-        { gx: 8, gy: 1, cycleSpeed: 0.85, phase: 0 },
-        { gx: 8, gy: 5, cycleSpeed: 0.85, phase: Math.PI },
-      ],
+      crystalPayloads: {
+        items: [{ gx: 5, gy: 2, color: "#a594ff", integrity: 1 }],
+        drainRate: 0.8,
+        recoveryRate: 0.25,
+      },
       obstacles: [
         { gx: 4, gy: 2 },
         { gx: 4, gy: 4 },
         { gx: 7, gy: 2 },
         { gx: 7, gy: 4 },
       ],
+      tideBarrierSettings: {
+        barriers: [
+          { gx: 8, gy: 1, cycleSpeed: 0.85, phase: 0 },
+          { gx: 8, gy: 5, cycleSpeed: 0.85, phase: Math.PI },
+        ],
+        defaultCycleSpeed: 0.85,
+      },
+      winConditions: {
+        requireAllTargets: true,
+        requireCollimated: true,
+        minAccuracy: 80,
+      },
+      loseConditions: {
+        shatterOnFragileHit: true,
+        maxMoves: null,
+      },
     },
   ];
+
+  /**
+   * Independent level-loading helper: instantiates fresh game objects
+   * from a level configuration so restarts never leak prior state.
+   */
+  function createLevelInstance(config) {
+    if (!config) return null;
+
+    const emitter = new CC.ParticleEmitter({ ...config.beamConfig.emitter });
+    const collimators = config.collimators.map((cfg) => new CC.Collimator({ ...cfg }));
+    const targets = config.targets.map((cfg) => new CC.TargetAperture({ ...cfg }));
+    const obstacles = config.obstacles.map((cfg) => new CC.ObstacleRock(cfg.gx, cfg.gy));
+    const fragilePayloads = (config.crystalPayloads?.items || []).map(
+      (cfg) => new CC.FragileCrystalPayload({ ...cfg })
+    );
+    const tiltingBeams = (config.beamConfig?.tiltingBeams || []).map(
+      (cfg) => new CC.TiltingBeam({ ...cfg })
+    );
+    const tideBarriers = (config.tideBarrierSettings?.barriers || []).map(
+      (cfg) =>
+        new CC.CalcifyingTideBarrier({
+          cycleSpeed: config.tideBarrierSettings.defaultCycleSpeed,
+          ...cfg,
+        })
+    );
+
+    return {
+      config,
+      emitter,
+      collimators,
+      targets,
+      obstacles,
+      fragilePayloads,
+      tiltingBeams,
+      tideBarriers,
+    };
+  }
+
+  function loadLevelByIndex(index) {
+    if (index < 0 || index >= LEVELS.length) return null;
+    return createLevelInstance(LEVELS[index]);
+  }
+
+  function loadLevelByNumber(levelNumber) {
+    const config = LEVELS.find((lvl) => lvl.levelNumber === levelNumber);
+    return createLevelInstance(config);
+  }
 
   class LevelManager {
     constructor(levels = LEVELS) {
       this.levels = levels;
       this.currentIndex = 0;
+      this.completedNumbers = new Set();
     }
 
     getTotalLevels() {
@@ -164,9 +390,7 @@
     }
 
     getLevel(index) {
-      if (index < 0 || index >= this.levels.length) {
-        return null;
-      }
+      if (index < 0 || index >= this.levels.length) return null;
       return this.levels[index];
     }
 
@@ -182,11 +406,27 @@
       return false;
     }
 
+    loadCurrentInstance() {
+      return createLevelInstance(this.getCurrentLevel());
+    }
+
+    markCurrentCompleted() {
+      const lvl = this.getCurrentLevel();
+      if (lvl) this.completedNumbers.add(lvl.levelNumber);
+    }
+
+    isCompleted(levelNumber) {
+      return this.completedNumbers.has(levelNumber);
+    }
+
     hasNextLevel() {
       return this.currentIndex + 1 < this.levels.length;
     }
   }
 
   CC.LEVELS = LEVELS;
+  CC.createLevelInstance = createLevelInstance;
+  CC.loadLevelByIndex = loadLevelByIndex;
+  CC.loadLevelByNumber = loadLevelByNumber;
   CC.LevelManager = LevelManager;
 })(window);
