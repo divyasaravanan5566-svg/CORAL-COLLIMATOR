@@ -338,6 +338,8 @@
         this._drawMirrorCrystal(ctx, pulse);
       } else if (this.type === "splitter") {
         this._drawSplitterCrystal(ctx, pulse);
+      } else if (this.type === "multi-node") {
+        this._drawMultiNodeCollimator(ctx, pulse);
       } else {
         this._drawTwoNodeCollimator(ctx, pulse);
       }
@@ -383,6 +385,35 @@
       ctx.beginPath();
       ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    _drawMultiNodeCollimator(ctx, pulse) {
+      const d = this.nodeSpacing + 3;
+      const tint = this.misaligned ? "#ff8b6b" : "#7ffcf0";
+
+      ctx.shadowColor = tint;
+      ctx.shadowBlur = 14 * pulse;
+      ctx.strokeStyle = tint;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-d, 0);
+      ctx.lineTo(d, 0);
+      ctx.stroke();
+
+      [-d, 0, d].forEach((nx, idx) => {
+        ctx.fillStyle = this.misaligned
+          ? "#ffb4a6"
+          : idx === 1
+            ? "#ffffff"
+            : "#59f3e2";
+        ctx.beginPath();
+        ctx.moveTo(nx, -10);
+        ctx.lineTo(nx + 6.5, 0);
+        ctx.lineTo(nx, 10);
+        ctx.lineTo(nx - 6.5, 0);
+        ctx.closePath();
+        ctx.fill();
+      });
     }
 
     _drawMirrorCrystal(ctx, pulse) {
@@ -445,10 +476,13 @@
    * 5. Target Aperture: bioluminescent coral aperture that charges when aligned with a beam.
    */
   class TargetAperture extends GameObject {
-    constructor({ gx, gy, color = "#ff7a6b", apertureRadius = 19 }) {
+    constructor({ gx, gy, color = "#ff7a6b", apertureRadius = 19, stage = 1 }) {
       super(gx, gy);
       this.color = color;
       this.apertureRadius = apertureRadius;
+      this.stage = stage;
+      this.stageLocked = false;
+      this.permanentAwakened = false;
       this.charge = 0;
       this.receivingBeam = false;
       this.awakened = false;
@@ -456,6 +490,16 @@
 
     update(dt) {
       super.update(dt);
+      if (this.permanentAwakened) {
+        this.charge = 1;
+        this.awakened = true;
+        return;
+      }
+      if (this.stageLocked) {
+        this.charge = 0;
+        this.awakened = false;
+        return;
+      }
       const rate = this.receivingBeam ? 1.5 : -0.9;
       this.charge = Math.max(0, Math.min(1, this.charge + rate * dt));
       this.awakened = this.charge >= 0.99;
@@ -464,10 +508,19 @@
     render(ctx, cellToWorld) {
       const pos = cellToWorld(this.gx, this.gy);
       const pulse = 0.85 + 0.15 * Math.sin(this.age * 2.4 + this.gx);
-      const activeColor = this.awakened ? "#59f3e2" : this.receivingBeam ? "#ffd180" : this.color;
+      const activeColor = this.awakened
+        ? "#59f3e2"
+        : this.stageLocked
+          ? "rgba(147, 188, 199, 0.4)"
+          : this.receivingBeam
+            ? "#ffd180"
+            : this.color;
 
       ctx.save();
       ctx.translate(pos.x, pos.y);
+      if (this.stageLocked) {
+        ctx.globalAlpha = 0.45;
+      }
 
       const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 36);
       aura.addColorStop(
@@ -1172,7 +1225,7 @@
           const col = hit.obj;
           col.energized = true;
 
-          if (col.type === "two-node") {
+          if (col.type === "two-node" || col.type === "multi-node") {
             const colRad = (col.visualAngleDeg * Math.PI) / 180;
             let cx = Math.cos(colRad);
             let cy = Math.sin(colRad);

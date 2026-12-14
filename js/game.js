@@ -76,19 +76,38 @@
       this.audio.playLevelComplete();
 
       // Spawn celebratory bioluminescent completion waves from each awakened target
-      const isPrismLevel = this.activeLevel?.levelNumber === 3;
+      const levelNum = this.activeLevel?.levelNumber;
+      const isFinal = levelNum === 6;
+      const isPrismLevel = levelNum === 3;
       this.completionWaves = this.targetNodes.map((t) => {
         const pos = this.cellToWorld(t.gx, t.gy);
-        this.particles.emitBurst(pos.x, pos.y, isPrismLevel ? "#a594ff" : "#59f3e2", 28);
+        this.particles.emitBurst(
+          pos.x,
+          pos.y,
+          isFinal ? "#ffd180" : isPrismLevel ? "#a594ff" : "#59f3e2",
+          isFinal ? 36 : 28
+        );
         return {
           x: pos.x,
           y: pos.y,
           radius: 14,
           alpha: 0.95,
-          variant: isPrismLevel ? "prism" : "ring",
+          variant: isFinal ? "final" : isPrismLevel ? "prism" : "ring",
           angle: 0,
         };
       });
+
+      if (isFinal) {
+        // Grand Atoll Heart shockwave from center of the reef
+        this.completionWaves.push({
+          x: this.logicalWidth / 2,
+          y: this.logicalHeight / 2,
+          radius: 24,
+          alpha: 1,
+          variant: "final",
+          angle: 0,
+        });
+      }
 
       this.setState(GameState.LEVEL_COMPLETED);
     }
@@ -158,6 +177,7 @@
       this.tideBarriers = instance.tideBarriers;
       this.currentZones = instance.currentZones || [];
       this.coralGates = instance.coralGates || [];
+      this.currentStage = 1;
       this.completionWaves = [];
 
       this.adjustableNodes = [
@@ -264,6 +284,16 @@
 
       if (anyCritical) {
         this.ui.updateHint("WARNING: Crystal stability critical! Click the tilting beam to center it!", "warning");
+      } else if (this.activeLevel.stagedTargets) {
+        const stageHints = {
+          1: "Stage 1/3: Awaken the North Reef Aperture while keeping the crystal centered.",
+          2: "Stage 2/3: Guide the South branch through the reversing current and rotating gate.",
+          3: "Stage 3/3: Final Timing Sequence — pulse the Heart Beam through the coral gate and tide barrier!",
+        };
+        this.ui.updateHint(
+          anyReceiving ? "Stage aperture charging! Hold steady..." : stageHints[this.currentStage] || this.activeLevel.subtitle,
+          anyReceiving ? "success" : "neutral"
+        );
       } else if (anyReceiving) {
         this.ui.updateHint("Beam connected! Hold steady to awaken the coral aperture.", "success");
       } else if (anyMisaligned) {
@@ -420,9 +450,25 @@
 
         this._traceBeams();
 
+        // Enforce sequential stage unlocking when stagedTargets is enabled
+        if (this.activeLevel.stagedTargets) {
+          for (const target of this.targetNodes) {
+            target.stageLocked = target.stage > this.currentStage;
+          }
+        }
+
         for (const target of this.targetNodes) {
           target.update(dt);
-          if (target.receivingBeam && Math.random() < dt * 8) {
+          if (this.activeLevel.stagedTargets && target.awakened && !target.permanentAwakened) {
+            target.permanentAwakened = true;
+            const pos = this.cellToWorld(target.gx, target.gy);
+            this.particles.emitBurst(pos.x, pos.y, "#7ffcf0", 20);
+            if (target.stage === this.currentStage && this.currentStage < 3) {
+              this.currentStage += 1;
+              this.audio.playLevelComplete();
+            }
+          }
+          if (target.receivingBeam && !target.stageLocked && Math.random() < dt * 8) {
             const pos = this.cellToWorld(target.gx, target.gy);
             this.particles.emitBurst(pos.x, pos.y, "#59f3e2", 2);
           }
@@ -742,9 +788,19 @@
         ctx.translate(w.x, w.y);
         ctx.globalCompositeOperation = "lighter";
         ctx.globalAlpha = Math.max(0, w.alpha);
-        ctx.strokeStyle = w.variant === "prism" ? "#b6a6ff" : "#7ffcf0";
-        ctx.lineWidth = 3;
-        if (w.variant === "prism") {
+        ctx.strokeStyle =
+          w.variant === "final" ? "#ffd180" : w.variant === "prism" ? "#b6a6ff" : "#7ffcf0";
+        ctx.lineWidth = w.variant === "final" ? 3.5 : 3;
+        if (w.variant === "final") {
+          ctx.beginPath();
+          ctx.arc(0, 0, w.radius, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = "#7ffcf0";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, w.radius * 0.72, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (w.variant === "prism") {
           ctx.rotate(w.angle || 0);
           ctx.beginPath();
           ctx.moveTo(0, -w.radius);

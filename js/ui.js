@@ -208,7 +208,9 @@
       if (state === S.LEVEL_COMPLETED) {
         const hasNext = this.game.levels.hasNextLevel();
         this.btnNextLevel.classList.toggle("hidden", !hasNext);
-        this.completeTitle.textContent = hasNext ? "Level Complete" : "All 6 Levels Complete!";
+        this.completeTitle.textContent = hasNext
+          ? "Level Complete"
+          : "Ending Unlocked: Reef Heart Restored!";
       }
     }
   }
