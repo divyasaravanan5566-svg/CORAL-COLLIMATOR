@@ -34,6 +34,9 @@
       adjustable = true,
       beamWidth = 10,
       flowRate = 1.0,
+      pulseMode = false,
+      pulsePeriod = 2.4,
+      pulseDuty = 0.6,
     }) {
       super(gx, gy);
       this.id = id;
@@ -43,6 +46,10 @@
       this.adjustable = adjustable;
       this.beamWidth = beamWidth;
       this.flowRate = flowRate;
+      this.pulseMode = pulseMode;
+      this.pulsePeriod = pulsePeriod;
+      this.pulseDuty = pulseDuty;
+      this.pulseActive = true;
       this.ringAngle = 0;
       this.hovered = false;
       this.selected = false;
@@ -57,6 +64,13 @@
     update(dt) {
       super.update(dt);
       this.ringAngle = (this.ringAngle + 0.9 * dt) % (Math.PI * 2);
+
+      if (this.pulseMode) {
+        const cycle = (this.age % this.pulsePeriod) / this.pulsePeriod;
+        this.pulseActive = cycle < this.pulseDuty;
+      } else {
+        this.pulseActive = true;
+      }
 
       const diff = ((this.angleDeg - this.visualAngleDeg + 540) % 360) - 180;
       if (Math.abs(diff) < 0.05) {
@@ -172,6 +186,7 @@
       ctx.translate(this.x1, this.y1);
       ctx.rotate(angle);
       ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = this.intensity;
 
       // Outer bioluminescent envelope
       const outerGrad = ctx.createLinearGradient(0, -halfSpread, 0, halfSpread);
@@ -801,6 +816,155 @@
   }
 
   /**
+   * 9. Current Flow Zone: periodic reversing underwater current that steers beams
+   * along its active direction, with visual flow chevrons and reversal countdown.
+   */
+  class CurrentFlowZone extends GameObject {
+    constructor({
+      gx,
+      gy,
+      forwardDeg = 270,
+      reverseDeg = 90,
+      switchPeriod = 5.0,
+      color = "#4cf5e0",
+    }) {
+      super(gx, gy);
+      this.forwardDeg = forwardDeg;
+      this.reverseDeg = reverseDeg;
+      this.switchPeriod = switchPeriod;
+      this.color = color;
+      this.isReversed = false;
+      this.activeDeg = forwardDeg;
+      this.timeUntilSwitch = switchPeriod;
+      this.switchProgress = 0;
+    }
+
+    update(dt) {
+      super.update(dt);
+      const totalCycle = this.switchPeriod * 2;
+      const t = this.age % totalCycle;
+      this.isReversed = t >= this.switchPeriod;
+      this.activeDeg = this.isReversed ? this.reverseDeg : this.forwardDeg;
+      const phaseTime = t % this.switchPeriod;
+      this.timeUntilSwitch = this.switchPeriod - phaseTime;
+      this.switchProgress = phaseTime / this.switchPeriod;
+    }
+
+    render(ctx, cellToWorld, cellSize) {
+      const pos = cellToWorld(this.gx, this.gy);
+      const r = cellSize * 0.44;
+      const rad = (this.activeDeg * Math.PI) / 180;
+      const warningSoon = this.timeUntilSwitch <= 1.2;
+      const tint = warningSoon ? "#ffd180" : this.isReversed ? "#ff8b6b" : this.color;
+
+      ctx.save();
+      ctx.translate(pos.x, pos.y);
+
+      // Soft swirling current zone backdrop
+      const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, r);
+      grad.addColorStop(0, warningSoon ? "rgba(255, 209, 128, 0.24)" : "rgba(56, 232, 212, 0.2)");
+      grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Countdown ring for next current reversal
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 3, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = tint;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - this.switchProgress));
+      ctx.stroke();
+
+      // Animated directional flow chevrons
+      ctx.rotate(rad);
+      const flowShift = ((this.age * 28) % 16) - 8;
+      ctx.strokeStyle = tint;
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      [-8, 6].forEach((offset) => {
+        const cx = offset + flowShift * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - 5, -7);
+        ctx.lineTo(cx + 3, 0);
+        ctx.lineTo(cx - 5, 7);
+        ctx.stroke();
+      });
+
+      ctx.restore();
+    }
+  }
+
+  /**
+   * 10. Rotating Coral Gate: organic coral ring with two opposite aperture gaps.
+   * Lets beams pass when aligned with the gap, blocks when coral arms intersect the ray.
+   */
+  class RotatingCoralGate extends GameObject {
+    constructor({ gx, gy, angleDeg = 0, rotSpeedDeg = 36, color = "#38e8d4" }) {
+      super(gx, gy);
+      this.angleDeg = angleDeg;
+      this.rotSpeedDeg = rotSpeedDeg;
+      this.color = color;
+    }
+
+    update(dt) {
+      super.update(dt);
+      this.angleDeg = (this.angleDeg + this.rotSpeedDeg * dt) % 360;
+    }
+
+    isOpenForRay(dx, dy) {
+      const gateRad = (this.angleDeg * Math.PI) / 180;
+      const gx = Math.cos(gateRad);
+      const gy = Math.sin(gateRad);
+      const dot = Math.abs(dx * gx + dy * gy);
+      // Open when ray aligns within ~28 degrees of the gate's pass-through axis
+      return dot >= Math.cos((28 * Math.PI) / 180);
+    }
+
+    render(ctx, cellToWorld, cellSize) {
+      const pos = cellToWorld(this.gx, this.gy);
+      const r = cellSize * 0.36;
+      const rad = (this.angleDeg * Math.PI) / 180;
+
+      ctx.save();
+      ctx.translate(pos.x, pos.y);
+      ctx.rotate(rad);
+
+      // Two curved coral arms leaving pass-through gaps along the local X axis
+      ctx.strokeStyle = "#ff8b6b";
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      ctx.shadowColor = "#ff7a6b";
+      ctx.shadowBlur = 10;
+
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0.5, Math.PI - 0.5);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, r, Math.PI + 0.5, Math.PI * 2 - 0.5);
+      ctx.stroke();
+
+      // Subtle pass-through guide dots
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(127, 252, 240, 0.55)";
+      ctx.beginPath();
+      ctx.arc(-r, 0, 3, 0, Math.PI * 2);
+      ctx.arc(r, 0, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
+  /**
    * Organic sculpted sea-rock obstacle node.
    */
   class ObstacleRock extends GameObject {
@@ -870,9 +1034,10 @@
       obstacles,
       tideBarriers,
       fragilePayloads,
+      currentZones = [],
+      coralGates = [],
       cellToWorld,
       cellSize,
-      bounds,
     }) {
       // Reset per-frame interaction flags
       for (const col of collimators) {
@@ -935,6 +1100,12 @@
         }
         for (const target of targets) testObject(target, target.apertureRadius, "target");
         for (const col of collimators) testObject(col, 20, "collimator");
+        for (const zone of currentZones) testObject(zone, 20, "currentZone");
+        for (const gate of coralGates) {
+          if (!gate.isOpenForRay(ray.dx, ray.dy)) {
+            testObject(gate, cellSize * 0.34, "gateBlocked");
+          }
+        }
 
         // Clamp to viewport bounds if nothing hit
         if (!hit) {
@@ -960,19 +1131,38 @@
           new ParallelParticleBeam({
             x1: ray.ox,
             y1: ray.oy,
-            x2: hit.kind === "collimator" ? hit.pos.x : hitX,
-            y2: hit.kind === "collimator" ? hit.pos.y : hitY,
+            x2:
+              hit.kind === "collimator" || hit.kind === "currentZone"
+                ? hit.pos.x
+                : hitX,
+            y2:
+              hit.kind === "collimator" || hit.kind === "currentZone"
+                ? hit.pos.y
+                : hitY,
             color: emitter.color,
             collimated: ray.collimated,
+            intensity: emitter.pulseActive ? 1 : 0.35,
           })
         );
 
         if (hit.kind === "fragile") {
           hit.obj.stressed = true;
+        } else if (hit.kind === "currentZone") {
+          const zoneRad = (hit.obj.activeDeg * Math.PI) / 180;
+          queue.push({
+            ox: hit.pos.x,
+            oy: hit.pos.y,
+            dx: Math.cos(zoneRad),
+            dy: Math.sin(zoneRad),
+            collimated: ray.collimated,
+            accuracy: ray.accuracy,
+            depth: ray.depth + 1,
+            ignoreObj: hit.obj,
+          });
         } else if (hit.kind === "target") {
           const beamAccuracy = ray.collimated ? ray.accuracy : ray.accuracy * 0.65;
           bestAccuracy = Math.max(bestAccuracy, beamAccuracy * 100);
-          if (ray.collimated) {
+          if (ray.collimated && emitter.pulseActive) {
             hit.obj.receivingBeam = true;
           }
         } else if (hit.kind === "collimator") {
@@ -1091,6 +1281,8 @@
   CC.FragileCrystalPayload = FragileCrystalPayload;
   CC.TiltingBeam = TiltingBeam;
   CC.CalcifyingTideBarrier = CalcifyingTideBarrier;
+  CC.CurrentFlowZone = CurrentFlowZone;
+  CC.RotatingCoralGate = RotatingCoralGate;
   CC.ObstacleRock = ObstacleRock;
   CC.RayTracer = RayTracer;
 })(window);

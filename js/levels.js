@@ -176,9 +176,10 @@
     {
       levelNumber: 4,
       id: 4,
-      name: "Kelp Labyrinth",
+      name: "Current Reversal",
+      theme: "Reversing Ocean Currents",
       difficulty: "Challenging",
-      subtitle: "Route the upward beam around sea-stacks and time the tide barrier.",
+      subtitle: "Align the beam through the reversing current zone and rotating coral gate.",
       cols: 10,
       rows: 6,
       background: {
@@ -188,29 +189,44 @@
         glowColor: "rgba(18, 130, 155, 0.14)",
         rayAlpha: 0.045,
       },
-      playerStart: { gx: 1, gy: 1, selectedIndex: 1 },
+      playerStart: { gx: 3, gy: 3, selectedIndex: 1 },
       collimators: [
-        { id: "c1", gx: 1, gy: 1, angleDeg: 90, type: "mirror" },
-        { id: "c2", gx: 4, gy: 1, angleDeg: 45, type: "two-node" },
+        { id: "c1", gx: 3, gy: 3, angleDeg: 45, type: "two-node" },
+        { id: "c2", gx: 5, gy: 1, angleDeg: 90, type: "mirror" },
       ],
       beamConfig: {
-        emitter: { gx: 1, gy: 4, angleDeg: 270, color: "#38e8d4", adjustable: true, beamWidth: 10 },
+        emitter: {
+          gx: 1,
+          gy: 3,
+          angleDeg: 0,
+          color: "#38e8d4",
+          adjustable: true,
+          beamWidth: 10,
+          pulseMode: true,
+          pulsePeriod: 2.2,
+          pulseDuty: 0.65,
+        },
         tiltingBeams: [],
         maxBounces: 10,
       },
-      targets: [{ gx: 8, gy: 1, color: "#ff7a6b", apertureRadius: 19 }],
+      currentZones: [
+        { gx: 5, gy: 3, forwardDeg: 270, reverseDeg: 90, switchPeriod: 5.0 },
+      ],
+      coralGates: [
+        { gx: 7, gy: 1, angleDeg: 0, rotSpeedDeg: 42 },
+      ],
+      targets: [{ gx: 9, gy: 1, color: "#ff7a6b", apertureRadius: 19 }],
       crystalPayloads: {
-        items: [{ gx: 1, gy: 0, color: "#a594ff", integrity: 1 }],
+        items: [],
         drainRate: 0.7,
         recoveryRate: 0.25,
       },
       obstacles: [
-        { gx: 3, gy: 2 },
-        { gx: 3, gy: 3 },
+        { gx: 5, gy: 5 },
         { gx: 7, gy: 3 },
       ],
       tideBarrierSettings: {
-        barriers: [{ gx: 6, gy: 1, cycleSpeed: 0.95, phase: 0.6 }],
+        barriers: [],
         defaultCycleSpeed: 0.95,
       },
       winConditions: {
@@ -373,6 +389,12 @@
           ...cfg,
         })
     );
+    const currentZones = (config.currentZones || []).map(
+      (cfg) => new CC.CurrentFlowZone({ ...cfg })
+    );
+    const coralGates = (config.coralGates || []).map(
+      (cfg) => new CC.RotatingCoralGate({ ...cfg })
+    );
 
     return {
       config,
@@ -383,6 +405,8 @@
       fragilePayloads,
       tiltingBeams,
       tideBarriers,
+      currentZones,
+      coralGates,
     };
   }
 

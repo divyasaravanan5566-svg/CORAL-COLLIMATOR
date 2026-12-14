@@ -51,6 +51,8 @@
       this.fragilePayloads = [];
       this.tiltingBeams = [];
       this.tideBarriers = [];
+      this.currentZones = [];
+      this.coralGates = [];
       this.adjustableNodes = [];
       this.completionWaves = [];
       this.gridMetrics = { originX: 0, originY: 0, cellSize: 64 };
@@ -154,6 +156,8 @@
       this.fragilePayloads = instance.fragilePayloads;
       this.tiltingBeams = instance.tiltingBeams;
       this.tideBarriers = instance.tideBarriers;
+      this.currentZones = instance.currentZones || [];
+      this.coralGates = instance.coralGates || [];
       this.completionWaves = [];
 
       this.adjustableNodes = [
@@ -243,6 +247,8 @@
         obstacles: this.obstacleNodes,
         tideBarriers: this.tideBarriers,
         fragilePayloads: this.fragilePayloads,
+        currentZones: this.currentZones,
+        coralGates: this.coralGates,
         cellToWorld: (gx, gy) => this.cellToWorld(gx, gy),
         cellSize: this.gridMetrics.cellSize,
       });
@@ -398,6 +404,8 @@
         for (const obs of this.obstacleNodes) obs.update(dt);
         for (const barrier of this.tideBarriers) barrier.update(dt);
         for (const beam of this.tiltingBeams) beam.update(dt);
+        for (const zone of this.currentZones) zone.update(dt);
+        for (const gate of this.coralGates) gate.update(dt);
 
         // Link tilting beam angle to payloads sitting on it
         const interactiveBeam = this.tiltingBeams.find((b) => b.interactive);
@@ -679,6 +687,14 @@
           ctx.arc(pos.x, pos.y, 2.2, 0, Math.PI * 2);
           ctx.fill();
         }
+      }
+
+      for (const zone of this.currentZones) {
+        zone.render(ctx, cellToWorld, cellSize);
+      }
+
+      for (const gate of this.coralGates) {
+        gate.render(ctx, cellToWorld, cellSize);
       }
 
       for (const seg of this.beamSegments) {
