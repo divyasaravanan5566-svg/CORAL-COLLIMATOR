@@ -55,6 +55,9 @@
       this.coralGates = [];
       this.adjustableNodes = [];
       this.completionWaves = [];
+      this.currentStage = 1;
+      this.completionWaves = [];
+      this._dragState = { active: false, node: null, startX: 0, startY: 0, moved: false };
       this.gridMetrics = { originX: 0, originY: 0, cellSize: 64 };
 
       this._reefScenery = this._buildReefScenery();
@@ -259,6 +262,33 @@
       this.particles.emitBurst(pos.x, pos.y, node.color, 16);
     }
 
+    cycleSelection(delta) {
+      if (this.state !== GameState.PLAYING || this.adjustableNodes.length === 0) return;
+      this.player.selectedIndex += delta;
+      this._syncKeyboardSelection();
+      this.audio.playClick();
+    }
+
+    rotateSelected(stepDeg) {
+      if (this.state !== GameState.PLAYING) return;
+      this.audio.unlock();
+      this._rotateNode(this.adjustableNodes[this.player.selectedIndex], stepDeg);
+    }
+
+    activateTimingMechanism() {
+      if (this.state !== GameState.PLAYING) return;
+      this.audio.unlock();
+      const interactiveBeam = this.tiltingBeams.find((b) => b.interactive);
+      if (interactiveBeam) {
+        interactiveBeam.stabilize(15);
+        const pos = this.cellToWorld(interactiveBeam.gx, interactiveBeam.gy);
+        this.audio.playClick();
+        this.particles.emitBurst(pos.x, pos.y, "#a594ff", 10);
+      } else {
+        this.rotateSelected(this.player.getAlignmentStep());
+      }
+    }
+
     _traceBeams() {
       if (!this.emitterNode || !this.activeLevel) return;
       const result = CC.RayTracer.trace({
@@ -309,6 +339,20 @@
         this.player.setPointer(pt.x, pt.y, true);
 
         if (this.state !== GameState.PLAYING) return;
+
+        // Smooth drag-to-aim for adjustable nodes
+        if (this._dragState.active && this._dragState.node) {
+          const dist = Math.hypot(pt.x - this._dragState.startX, pt.y - this._dragState.startY);
+          if (dist > 6) {
+            this._dragState.moved = true;
+            const nodePos = this.cellToWorld(this._dragState.node.gx, this._dragState.node.gy);
+            const rawDeg = (Math.atan2(pt.y - nodePos.y, pt.x - nodePos.x) * 180) / Math.PI;
+            const snapped = Math.round(rawDeg / 15) * 15;
+            this._dragState.node.angleDeg = (snapped + 360) % 360;
+          }
+          return;
+        }
+
         for (const node of this.adjustableNodes) {
           const pos = this.cellToWorld(node.gx, node.gy);
           node.hovered = Math.hypot(pt.x - pos.x, pt.y - pos.y) <= 28;
@@ -336,18 +380,8 @@
         if (this.state !== GameState.PLAYING) return;
 
         const pt = this._toLogicalPoint(e.clientX, e.clientY);
-        const step = e.shiftKey ? 15 : this.player.getAlignmentStep();
-        const stepDeg = e.button === 2 ? -step : step;
 
-        this.adjustableNodes.forEach((node, idx) => {
-          const pos = this.cellToWorld(node.gx, node.gy);
-          if (Math.hypot(pt.x - pos.x, pt.y - pos.y) <= 28) {
-            this.player.selectedIndex = idx;
-            this._syncKeyboardSelection();
-            this._rotateNode(node, stepDeg);
-          }
-        });
-
+        // Check interactive tilting beam switches first
         for (const beam of this.tiltingBeams) {
           if (!beam.interactive) continue;
           const pos = this.cellToWorld(beam.gx, beam.gy);
@@ -355,12 +389,59 @@
             beam.stabilize(15);
             this.audio.playClick();
             this.particles.emitBurst(pos.x, pos.y, "#a594ff", 10);
+            return;
           }
+        }
+
+        // Check adjustable collimator / emitter nodes (click or start drag)
+        for (let idx = 0; idx < this.adjustableNodes.length; idx++) {
+          const node = this.adjustableNodes[idx];
+          const pos = this.cellToWorld(node.gx, node.gy);
+          if (Math.hypot(pt.x - pos.x, pt.y - pos.y) <= 28) {
+            this.player.selectedIndex = idx;
+            this._syncKeyboardSelection();
+            this._dragState = {
+              active: true,
+              node,
+              startX: pt.x,
+              startY: pt.y,
+              moved: false,
+              button: e.button,
+              shiftKey: e.shiftKey,
+            };
+            break;
+          }
+        }
+      });
+
+      global.addEventListener("pointerup", () => {
+        if (!this._dragState.active) return;
+        const { node, moved, button, shiftKey } = this._dragState;
+        this._dragState = { active: false, node: null, startX: 0, startY: 0, moved: false };
+
+        if (!moved && node && this.state === GameState.PLAYING) {
+          const step = shiftKey ? 15 : this.player.getAlignmentStep();
+          const stepDeg = button === 2 ? -step : step;
+          this._rotateNode(node, stepDeg);
+        } else if (moved && node) {
+          this.player.recordMove();
+          this.audio.playRotate();
         }
       });
 
       global.addEventListener("keydown", (e) => {
         const key = e.key.toLowerCase();
+
+        // Prevent browser scrolling on game control keys
+        if (
+          e.key === "ArrowUp" ||
+          e.key === "ArrowDown" ||
+          e.key === "ArrowLeft" ||
+          e.key === "ArrowRight" ||
+          e.key === " "
+        ) {
+          e.preventDefault();
+        }
 
         if (key === "m") {
           this.ui.toggleMuteUI();
@@ -390,22 +471,22 @@
 
         const step = e.shiftKey ? 15 : this.player.getAlignmentStep();
 
-        if (e.key === "ArrowRight" || e.key === "ArrowDown" || key === "d" || key === "s") {
-          e.preventDefault();
-          this.player.selectedIndex += 1;
-          this._syncKeyboardSelection();
-        } else if (e.key === "ArrowLeft" || e.key === "ArrowUp" || key === "a" || key === "w") {
-          e.preventDefault();
-          this.player.selectedIndex -= 1;
-          this._syncKeyboardSelection();
-        } else if (e.key === " " || e.key === "Enter" || key === "e") {
-          e.preventDefault();
-          this.audio.unlock();
-          this._rotateNode(this.adjustableNodes[this.player.selectedIndex], step);
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+          this.cycleSelection(1);
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+          this.cycleSelection(-1);
+        } else if (key === "w") {
+          this.rotateSelected(-15);
+        } else if (key === "s") {
+          this.rotateSelected(15);
+        } else if (key === "a") {
+          this.rotateSelected(-step);
+        } else if (key === "d" || key === "e" || e.key === "Enter") {
+          this.rotateSelected(step);
         } else if (key === "q") {
-          e.preventDefault();
-          this.audio.unlock();
-          this._rotateNode(this.adjustableNodes[this.player.selectedIndex], -step);
+          this.rotateSelected(-step);
+        } else if (e.key === " ") {
+          this.activateTimingMechanism();
         }
       });
     }

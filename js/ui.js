@@ -19,6 +19,12 @@
       this.hudStabilityVal = document.getElementById("hud-stability-val");
       this.hudHint = document.getElementById("hud-hint");
       this.hudHintText = document.getElementById("hud-hint-text");
+      this.touchControls = document.getElementById("touch-controls");
+      this.btnTouchPrev = document.getElementById("btn-touch-prev");
+      this.btnTouchNext = document.getElementById("btn-touch-next");
+      this.btnTouchCCW = document.getElementById("btn-touch-ccw");
+      this.btnTouchCW = document.getElementById("btn-touch-cw");
+      this.btnTouchAction = document.getElementById("btn-touch-action");
 
       this.screenMenu = document.getElementById("screen-menu");
       this.screenLevels = document.getElementById("screen-levels");
@@ -117,6 +123,14 @@
         this.game.audio.playClick();
         this.game.setState(CC.GameState.MAIN_MENU);
       });
+
+      if (this.btnTouchPrev) {
+        this.btnTouchPrev.addEventListener("click", () => this.game.cycleSelection(-1));
+        this.btnTouchNext.addEventListener("click", () => this.game.cycleSelection(1));
+        this.btnTouchCCW.addEventListener("click", () => this.game.rotateSelected(-45));
+        this.btnTouchCW.addEventListener("click", () => this.game.rotateSelected(45));
+        this.btnTouchAction.addEventListener("click", () => this.game.activateTimingMechanism());
+      }
     }
 
     toggleMuteUI() {
@@ -199,6 +213,9 @@
       this.hud.classList.toggle("hidden", !showHud);
       if (this.hudHint) {
         this.hudHint.classList.toggle("hidden", state !== S.PLAYING);
+      }
+      if (this.touchControls) {
+        this.touchControls.classList.toggle("hidden", state !== S.PLAYING);
       }
 
       if (state === S.LEVEL_SELECT) {
