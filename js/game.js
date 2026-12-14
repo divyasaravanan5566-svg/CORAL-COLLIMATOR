@@ -171,9 +171,10 @@
       if (!instance) return;
 
       this.activeLevel = instance.config;
+      this.levelElapsedTime = 0;
       this.player.reset();
       this.player.selectedIndex = this.activeLevel.playerStart?.selectedIndex || 0;
-      this.particles.clearBursts();
+      this.particles.seedAmbient();
 
       this.emitterNode = instance.emitter;
       this.beamSegments = [];
@@ -476,12 +477,18 @@
           return;
         }
 
-        if (this.state !== GameState.PLAYING) return;
-
-        if (key === "r") {
+        if (
+          key === "r" &&
+          (this.state === GameState.PLAYING ||
+            this.state === GameState.PAUSED ||
+            this.state === GameState.GAME_OVER ||
+            this.state === GameState.LEVEL_COMPLETED)
+        ) {
           this.restartLevel();
           return;
         }
+
+        if (this.state !== GameState.PLAYING) return;
 
         if (key === "f") {
           this.player.toggleFineAlignment();
@@ -536,6 +543,7 @@
       }
 
       if (this.state === GameState.PLAYING && this.activeLevel) {
+        this.levelElapsedTime = (this.levelElapsedTime || 0) + dt;
         this.beamPhase = (this.beamPhase + dt * 1.9) % 1;
         if (this.emitterNode) {
           this.emitterNode.update(dt);

@@ -42,6 +42,8 @@
       this.screenGameOver = document.getElementById("screen-gameover");
       this.levelGrid = document.getElementById("level-grid");
       this.completeTitle = document.getElementById("complete-title");
+      this.completeLevelName = document.getElementById("complete-level-name");
+      this.completeSummary = document.getElementById("complete-summary");
       this.gameOverReason = document.getElementById("gameover-reason");
 
       this.btnPlay = document.getElementById("btn-play");
@@ -61,9 +63,11 @@
       this.btnRestart = document.getElementById("btn-restart");
       this.btnPause = document.getElementById("btn-pause");
       this.btnResume = document.getElementById("btn-resume");
+      this.btnPauseRestart = document.getElementById("btn-pause-restart");
       this.btnPauseLevels = document.getElementById("btn-pause-levels");
       this.btnPauseMenu = document.getElementById("btn-pause-menu");
       this.btnNextLevel = document.getElementById("btn-next-level");
+      this.btnReplay = document.getElementById("btn-replay");
       this.btnCompleteLevels = document.getElementById("btn-complete-levels");
       this.btnRetry = document.getElementById("btn-retry");
       this.btnGameOverLevels = document.getElementById("btn-gameover-levels");
@@ -165,6 +169,13 @@
         this.game.setState(CC.GameState.PLAYING);
       });
 
+      if (this.btnPauseRestart) {
+        this.btnPauseRestart.addEventListener("click", () => {
+          this.game.audio.playClick();
+          this.game.restartLevel();
+        });
+      }
+
       this.btnPauseLevels.addEventListener("click", () => {
         this.game.audio.playClick();
         this.game.setState(CC.GameState.LEVEL_SELECT);
@@ -179,6 +190,13 @@
         this.game.audio.playClick();
         this.game.nextLevel();
       });
+
+      if (this.btnReplay) {
+        this.btnReplay.addEventListener("click", () => {
+          this.game.audio.playClick();
+          this.game.restartLevel();
+        });
+      }
 
       this.btnCompleteLevels.addEventListener("click", () => {
         this.game.audio.playClick();
@@ -370,10 +388,20 @@
 
       if (state === S.LEVEL_COMPLETED) {
         const hasNext = this.game.levels.hasNextLevel();
+        const lvl = this.game.activeLevel;
         this.btnNextLevel.classList.toggle("hidden", !hasNext);
         this.completeTitle.textContent = hasNext
           ? "Level Complete"
           : "Ending Unlocked: Reef Heart Restored!";
+        if (this.completeLevelName && lvl) {
+          this.completeLevelName.textContent = `Level ${lvl.levelNumber}: ${lvl.name}`;
+        }
+        if (this.completeSummary) {
+          const acc = Math.round(this.game.alignmentAccuracy || 0);
+          const moves = this.game.player.moves;
+          const timeSec = (this.game.levelElapsedTime || 0).toFixed(1);
+          this.completeSummary.textContent = `Alignment: ${acc}% · Moves: ${moves} · Time: ${timeSec}s`;
+        }
       }
     }
   }
