@@ -298,7 +298,7 @@
       ],
       tideBarrierSettings: {
         barriers: [
-          { gx: 8, gy: 1, cycleSpeed: 0.8, phase: 0, moveAxis: "x", moveAmp: 0.65, moveSpeed: 0.9 },
+          { gx: 8, gy: 1, cycleSpeed: 0.8, phase: 0, moveAxis: "y", moveAmp: 0.65, moveSpeed: 0.9 },
           { gx: 8, gy: 5, cycleSpeed: 0.85, phase: 1.2, moveAxis: "circle", moveAmp: 0.6, moveSpeed: 0.95 },
           { gx: 9, gy: 3, cycleSpeed: 0.9, phase: 0.5, moveAxis: "y", moveAmp: 0.65, moveSpeed: 1.05 },
         ],
