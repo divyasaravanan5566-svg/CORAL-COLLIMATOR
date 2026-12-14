@@ -263,6 +263,18 @@ body {
   padding: 24px;
   background: radial-gradient(circle at 50% 45%, rgba(6, 30, 52, 0.42) 0%, rgba(2, 9, 20, 0.72) 100%);
   backdrop-filter: blur(8px);
+  animation: overlayFadeIn 0.22s ease-out;
+}
+
+@keyframes overlayFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .panel {
@@ -453,6 +465,12 @@ h2 {
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-main);
+}
+
+.volume-slider {
+  width: 130px;
+  accent-color: var(--accent-cyan);
+  cursor: pointer;
 }
 
 .level-card-num {

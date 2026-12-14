@@ -121,6 +121,7 @@
     }
 
     triggerGameOver(reason = "The reef chamber lost resonance.") {
+      this.audio.playFailure();
       this.ui.showToast(reason, "error", 2800);
       this.ui.setGameOverReason(reason);
       this.setState(GameState.GAME_OVER);
@@ -204,6 +205,7 @@
       this.ui.updateTideWarning(this.tideBarriers);
       this.ui.updateStability(this.fragilePayloads.length > 0, 1);
       this._warnedCritical = false;
+      this._wasBeamConnected = false;
       this.setState(GameState.PLAYING);
     }
 
@@ -515,13 +517,22 @@
       this.particles.update(dt);
       this.player.update(dt);
 
-      // Update celebratory completion wave rings
+      // Update celebratory completion wave rings & particles
       for (let i = this.completionWaves.length - 1; i >= 0; i--) {
         const w = this.completionWaves[i];
         w.radius += 190 * dt;
         w.alpha -= 0.85 * dt;
         w.angle = (w.angle || 0) + 2.2 * dt;
         if (w.alpha <= 0) this.completionWaves.splice(i, 1);
+      }
+
+      if (this.state === GameState.LEVEL_COMPLETED && Math.random() < dt * 10) {
+        this.particles.emitBurst(
+          160 + Math.random() * (this.logicalWidth - 320),
+          120 + Math.random() * (this.logicalHeight - 240),
+          Math.random() > 0.5 ? "#59f3e2" : "#ffd180",
+          4
+        );
       }
 
       if (this.state === GameState.PLAYING && this.activeLevel) {
@@ -555,8 +566,33 @@
           }
         }
 
+        const anyConnected = this.targetNodes.some((t) => t.receivingBeam && !t.stageLocked);
+        if (anyConnected && !this._wasBeamConnected) {
+          this.audio.playBeamActivate();
+        }
+        this._wasBeamConnected = anyConnected;
+
+        // Subtle glowing particle trails along active collimated beams
+        for (const seg of this.beamSegments) {
+          if (seg.collimated && Math.random() < dt * 4) {
+            const t = Math.random();
+            this.particles.emitBurst(
+              seg.x1 + (seg.x2 - seg.x1) * t,
+              seg.y1 + (seg.y2 - seg.y1) * t,
+              "#7ffcf0",
+              1
+            );
+          }
+        }
+
         for (const target of this.targetNodes) {
+          const prevAwakened = target.awakened;
           target.update(dt);
+          if (!prevAwakened && target.awakened) {
+            const pos = this.cellToWorld(target.gx, target.gy);
+            this.particles.emitBurst(pos.x, pos.y, "#7ffcf0", 20);
+            this.audio.playTargetActivate();
+          }
           if (this.activeLevel.stagedTargets && target.awakened && !target.permanentAwakened) {
             target.permanentAwakened = true;
             const pos = this.cellToWorld(target.gx, target.gy);
@@ -584,6 +620,7 @@
           this.ui.updateStability(true, minIntegrity);
           if (minIntegrity < 0.35 && !this._warnedCritical) {
             this._warnedCritical = true;
+            this.audio.playCrystalWarning();
             this.ui.showToast("Warning: Crystal Stability Critical!", "warning", 2000);
           } else if (minIntegrity >= 0.5) {
             this._warnedCritical = false;

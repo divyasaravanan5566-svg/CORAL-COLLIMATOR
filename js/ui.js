@@ -51,6 +51,7 @@
       this.btnCredits = document.getElementById("btn-credits");
       this.btnHowToBack = document.getElementById("btn-howto-back");
       this.btnSettingsMute = document.getElementById("btn-settings-mute");
+      this.inputVolume = document.getElementById("input-volume");
       this.btnSettingsFine = document.getElementById("btn-settings-fine");
       this.btnSettingsReset = document.getElementById("btn-settings-reset");
       this.btnSettingsBack = document.getElementById("btn-settings-back");
@@ -106,6 +107,13 @@
       this.btnSettingsMute.addEventListener("click", () => {
         this.toggleMuteUI();
       });
+
+      if (this.inputVolume) {
+        this.inputVolume.addEventListener("input", (e) => {
+          this.game.audio.unlock();
+          this.game.audio.setVolume(Number(e.target.value) / 100);
+        });
+      }
 
       this.btnSettingsFine.addEventListener("click", () => {
         const fine = this.game.player.toggleFineAlignment();

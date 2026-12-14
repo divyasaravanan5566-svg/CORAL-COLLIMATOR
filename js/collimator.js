@@ -444,6 +444,18 @@
     }
 
     _drawSplitterCrystal(ctx, pulse) {
+      if (this.energized) {
+        // Prism splitting refraction halo
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.strokeStyle = "rgba(165, 148, 255, 0.55)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 23 + Math.sin(this.age * 5) * 2.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, 20);
       grad.addColorStop(0, "#ffffff");
       grad.addColorStop(0.45, "#59f3e2");
@@ -844,6 +856,15 @@
       ctx.save();
       ctx.translate(pos.x, pos.y);
       ctx.globalAlpha = 0.32 + 0.68 * this.calcification;
+
+      if (this.moveAxis) {
+        // Subtle tidal movement wake ring
+        ctx.strokeStyle = "rgba(92, 246, 230, 0.22)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 6 + Math.sin(this.age * 4) * 2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       const grad = ctx.createRadialGradient(-r * 0.2, -r * 0.2, 2, 0, 0, r);
       grad.addColorStop(0, "#2c7a8c");
