@@ -371,12 +371,13 @@
     }
 
     _drawMirrorCrystal(ctx, pulse) {
+      const tint = this.misaligned ? "#ff8b6b" : "#59f3e2";
       const grad = ctx.createLinearGradient(-18, -14, 18, 14);
-      grad.addColorStop(0, "#178b9c");
-      grad.addColorStop(0.5, "#67f7e7");
-      grad.addColorStop(1, "#d8fffb");
+      grad.addColorStop(0, this.misaligned ? "#8c352c" : "#178b9c");
+      grad.addColorStop(0.5, this.misaligned ? "#ff9e85" : "#67f7e7");
+      grad.addColorStop(1, this.misaligned ? "#ffd4c9" : "#d8fffb");
 
-      ctx.shadowColor = "#59f3e2";
+      ctx.shadowColor = tint;
       ctx.shadowBlur = 14 * pulse;
       ctx.fillStyle = grad;
       ctx.beginPath();
@@ -1025,20 +1026,36 @@
             const nx = Math.cos(normRad);
             const ny = Math.sin(normRad);
             const dot = ray.dx * nx + ray.dy * ny;
-            const rx = ray.dx - 2 * dot * nx;
-            const ry = ray.dy - 2 * dot * ny;
-            const len = Math.hypot(rx, ry) || 1;
 
-            queue.push({
-              ox: hit.pos.x,
-              oy: hit.pos.y,
-              dx: rx / len,
-              dy: ry / len,
-              collimated: ray.collimated,
-              accuracy: ray.accuracy,
-              depth: ray.depth + 1,
-              ignoreObj: col,
-            });
+            // Edge-on grazing or near-retroreflection flags visual feedback
+            if (Math.abs(dot) < 0.15) {
+              col.misaligned = true;
+              segments.push(
+                new ParallelParticleBeam({
+                  x1: hit.pos.x,
+                  y1: hit.pos.y,
+                  x2: hit.pos.x + ray.dx * 42,
+                  y2: hit.pos.y + ray.dy * 42,
+                  collimated: false,
+                  misaligned: true,
+                })
+              );
+            } else {
+              const rx = ray.dx - 2 * dot * nx;
+              const ry = ray.dy - 2 * dot * ny;
+              const len = Math.hypot(rx, ry) || 1;
+
+              queue.push({
+                ox: hit.pos.x,
+                oy: hit.pos.y,
+                dx: rx / len,
+                dy: ry / len,
+                collimated: ray.collimated,
+                accuracy: ray.accuracy,
+                depth: ray.depth + 1,
+                ignoreObj: col,
+              });
+            }
           } else if (col.type === "splitter") {
             const inAngle = Math.atan2(ray.dy, ray.dx);
             const offsets = col.triSplitter

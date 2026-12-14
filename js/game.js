@@ -74,10 +74,18 @@
       this.audio.playLevelComplete();
 
       // Spawn celebratory bioluminescent completion waves from each awakened target
+      const isPrismLevel = this.activeLevel?.levelNumber === 3;
       this.completionWaves = this.targetNodes.map((t) => {
         const pos = this.cellToWorld(t.gx, t.gy);
-        this.particles.emitBurst(pos.x, pos.y, "#59f3e2", 26);
-        return { x: pos.x, y: pos.y, radius: 14, alpha: 0.95 };
+        this.particles.emitBurst(pos.x, pos.y, isPrismLevel ? "#a594ff" : "#59f3e2", 28);
+        return {
+          x: pos.x,
+          y: pos.y,
+          radius: 14,
+          alpha: 0.95,
+          variant: isPrismLevel ? "prism" : "ring",
+          angle: 0,
+        };
       });
 
       this.setState(GameState.LEVEL_COMPLETED);
@@ -377,6 +385,7 @@
         const w = this.completionWaves[i];
         w.radius += 190 * dt;
         w.alpha -= 0.85 * dt;
+        w.angle = (w.angle || 0) + 2.2 * dt;
         if (w.alpha <= 0) this.completionWaves.splice(i, 1);
       }
 
@@ -704,16 +713,28 @@
         col.render(ctx, cellToWorld);
       }
 
-      // Render celebratory completion shockwave rings
+      // Render celebratory completion shockwave rings / prism diamonds
       for (const w of this.completionWaves) {
         ctx.save();
+        ctx.translate(w.x, w.y);
         ctx.globalCompositeOperation = "lighter";
         ctx.globalAlpha = Math.max(0, w.alpha);
-        ctx.strokeStyle = "#7ffcf0";
+        ctx.strokeStyle = w.variant === "prism" ? "#b6a6ff" : "#7ffcf0";
         ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(w.x, w.y, w.radius, 0, Math.PI * 2);
-        ctx.stroke();
+        if (w.variant === "prism") {
+          ctx.rotate(w.angle || 0);
+          ctx.beginPath();
+          ctx.moveTo(0, -w.radius);
+          ctx.lineTo(w.radius, 0);
+          ctx.lineTo(0, w.radius);
+          ctx.lineTo(-w.radius, 0);
+          ctx.closePath();
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, 0, w.radius, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         ctx.restore();
       }
 
