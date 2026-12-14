@@ -56,9 +56,10 @@
     {
       levelNumber: 2,
       id: 2,
-      name: "Refracting Shelf",
+      name: "Tidal Pressure",
+      theme: "High-pressure bioluminescent reef shelves",
       difficulty: "Easy",
-      subtitle: "Bounce the beam past the calcifying tide barrier without shattering the crystal.",
+      subtitle: "Align the beam past the moving tide barrier and click the tilting beam to keep the crystal centered.",
       cols: 9,
       rows: 5,
       background: {
@@ -76,18 +77,29 @@
       ],
       beamConfig: {
         emitter: { gx: 1, gy: 1, angleDeg: 0, color: "#38e8d4", adjustable: true, beamWidth: 10 },
-        tiltingBeams: [],
+        tiltingBeams: [
+          {
+            gx: 2,
+            gy: 4,
+            baseAngleDeg: 0,
+            tiltAmplitudeDeg: 34,
+            driftSpeed: 7.5,
+            interactive: true,
+          },
+        ],
         maxBounces: 10,
       },
       targets: [{ gx: 7, gy: 3, color: "#ff7a6b", apertureRadius: 19 }],
       crystalPayloads: {
-        items: [{ gx: 6, gy: 1, color: "#a594ff", integrity: 1 }],
+        items: [{ gx: 2, gy: 4, color: "#a594ff", integrity: 1, onTiltingBeam: true }],
         drainRate: 0.65,
         recoveryRate: 0.25,
       },
-      obstacles: [{ gx: 2, gy: 3 }],
+      obstacles: [{ gx: 2, gy: 2 }],
       tideBarrierSettings: {
-        barriers: [{ gx: 4, gy: 2, cycleSpeed: 0.9, phase: 0 }],
+        barriers: [
+          { gx: 5, gy: 3, cycleSpeed: 0.9, phase: 0, moveAxis: "y", moveAmp: 0.95, moveSpeed: 1.05 },
+        ],
         defaultCycleSpeed: 0.9,
       },
       winConditions: {

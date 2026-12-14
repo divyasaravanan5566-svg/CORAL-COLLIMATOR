@@ -52,6 +52,7 @@
       this.tiltingBeams = [];
       this.tideBarriers = [];
       this.adjustableNodes = [];
+      this.completionWaves = [];
       this.gridMetrics = { originX: 0, originY: 0, cellSize: 64 };
 
       this._reefScenery = this._buildReefScenery();
@@ -71,6 +72,14 @@
     triggerLevelComplete() {
       this.levels.markCurrentCompleted();
       this.audio.playLevelComplete();
+
+      // Spawn celebratory bioluminescent completion waves from each awakened target
+      this.completionWaves = this.targetNodes.map((t) => {
+        const pos = this.cellToWorld(t.gx, t.gy);
+        this.particles.emitBurst(pos.x, pos.y, "#59f3e2", 26);
+        return { x: pos.x, y: pos.y, radius: 14, alpha: 0.95 };
+      });
+
       this.setState(GameState.LEVEL_COMPLETED);
     }
 
@@ -137,6 +146,7 @@
       this.fragilePayloads = instance.fragilePayloads;
       this.tiltingBeams = instance.tiltingBeams;
       this.tideBarriers = instance.tideBarriers;
+      this.completionWaves = [];
 
       this.adjustableNodes = [
         ...(this.emitterNode.adjustable ? [this.emitterNode] : []),
@@ -235,8 +245,11 @@
 
       const anyMisaligned = this.collimators.some((c) => c.misaligned);
       const anyReceiving = this.targetNodes.some((t) => t.receivingBeam);
+      const anyCritical = this.fragilePayloads.some((p) => p.critical);
 
-      if (anyReceiving) {
+      if (anyCritical) {
+        this.ui.updateHint("WARNING: Crystal stability critical! Click the tilting beam to center it!", "warning");
+      } else if (anyReceiving) {
         this.ui.updateHint("Beam connected! Hold steady to awaken the coral aperture.", "success");
       } else if (anyMisaligned) {
         this.ui.updateHint("Collimator misaligned — rotate the crystal to narrow and align the beam.", "warning");
@@ -254,6 +267,11 @@
         for (const node of this.adjustableNodes) {
           const pos = this.cellToWorld(node.gx, node.gy);
           node.hovered = Math.hypot(pt.x - pos.x, pt.y - pos.y) <= 28;
+        }
+        for (const beam of this.tiltingBeams) {
+          if (!beam.interactive) continue;
+          const pos = this.cellToWorld(beam.gx, beam.gy);
+          beam.hovered = Math.hypot(pt.x - pos.x, pt.y - pos.y) <= 36;
         }
       });
 
@@ -284,6 +302,16 @@
             this._rotateNode(node, stepDeg);
           }
         });
+
+        for (const beam of this.tiltingBeams) {
+          if (!beam.interactive) continue;
+          const pos = this.cellToWorld(beam.gx, beam.gy);
+          if (Math.hypot(pt.x - pos.x, pt.y - pos.y) <= 36) {
+            beam.stabilize(15);
+            this.audio.playClick();
+            this.particles.emitBurst(pos.x, pos.y, "#a594ff", 10);
+          }
+        }
       });
 
       global.addEventListener("keydown", (e) => {
@@ -344,6 +372,14 @@
       this.particles.update(dt);
       this.player.update(dt);
 
+      // Update celebratory completion wave rings
+      for (let i = this.completionWaves.length - 1; i >= 0; i--) {
+        const w = this.completionWaves[i];
+        w.radius += 190 * dt;
+        w.alpha -= 0.85 * dt;
+        if (w.alpha <= 0) this.completionWaves.splice(i, 1);
+      }
+
       if (this.state === GameState.PLAYING && this.activeLevel) {
         this.beamPhase = (this.beamPhase + dt * 1.9) % 1;
         if (this.emitterNode) {
@@ -353,6 +389,16 @@
         for (const obs of this.obstacleNodes) obs.update(dt);
         for (const barrier of this.tideBarriers) barrier.update(dt);
         for (const beam of this.tiltingBeams) beam.update(dt);
+
+        // Link tilting beam angle to payloads sitting on it
+        const interactiveBeam = this.tiltingBeams.find((b) => b.interactive);
+        if (interactiveBeam) {
+          for (const payload of this.fragilePayloads) {
+            if (payload.onTiltingBeam) {
+              payload.tiltDeg = interactiveBeam.currentAngleDeg - interactiveBeam.baseAngleDeg;
+            }
+          }
+        }
 
         this._traceBeams();
 
@@ -656,6 +702,19 @@
 
       for (const col of this.collimators) {
         col.render(ctx, cellToWorld);
+      }
+
+      // Render celebratory completion shockwave rings
+      for (const w of this.completionWaves) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = Math.max(0, w.alpha);
+        ctx.strokeStyle = "#7ffcf0";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(w.x, w.y, w.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
       }
 
       ctx.restore();

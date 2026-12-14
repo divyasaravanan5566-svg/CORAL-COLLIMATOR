@@ -505,45 +505,75 @@
   }
 
   /**
-   * 6. Fragile Crystal Payload: delicate bioluminescent crystal that shatters if struck.
+   * 6. Fragile Crystal Payload: delicate bioluminescent crystal whose stability
+   * changes based on beam hits or tilting-beam balance.
    */
   class FragileCrystalPayload extends GameObject {
-    constructor({ gx, gy, color = "#a594ff", integrity = 1 }) {
+    constructor({ gx, gy, color = "#a594ff", integrity = 1, onTiltingBeam = false }) {
       super(gx, gy);
       this.color = color;
       this.integrity = integrity;
+      this.onTiltingBeam = onTiltingBeam;
+      this.tiltDeg = 0;
       this.shattered = false;
       this.stressed = false;
+      this.critical = false;
     }
 
     update(dt) {
       super.update(dt);
       if (this.shattered) return;
+
       if (this.stressed) {
         this.integrity = Math.max(0, this.integrity - 0.65 * dt);
-        if (this.integrity <= 0) this.shattered = true;
+      } else if (this.onTiltingBeam) {
+        const absTilt = Math.abs(this.tiltDeg);
+        if (absTilt <= 12) {
+          this.integrity = Math.min(1, this.integrity + 0.24 * dt);
+        } else {
+          const severity = Math.min(1.5, (absTilt - 12) / 20);
+          this.integrity = Math.max(0, this.integrity - 0.22 * severity * dt);
+        }
       } else {
         this.integrity = Math.min(1, this.integrity + 0.25 * dt);
+      }
+
+      this.critical = this.integrity > 0 && this.integrity < 0.35;
+      if (this.integrity <= 0) {
+        this.shattered = true;
       }
     }
 
     render(ctx, cellToWorld) {
       const pos = cellToWorld(this.gx, this.gy);
       const bob = Math.sin(this.age * 2.1 + this.gx) * 2.5;
-      const shake = this.stressed ? (Math.random() - 0.5) * 3 : 0;
+      const slideX = this.onTiltingBeam ? Math.sin((this.tiltDeg * Math.PI) / 180) * 22 : 0;
+      const shake = this.stressed || this.critical ? (Math.random() - 0.5) * 3.5 : 0;
       const pulse = 0.8 + 0.2 * Math.sin(this.age * 3.5);
-      const tint = this.stressed ? "#ff7a6b" : this.color;
+      const tint = this.critical || this.stressed ? "#ff7a6b" : this.color;
 
       ctx.save();
-      ctx.translate(pos.x + shake, pos.y + bob);
+      ctx.translate(pos.x + slideX + shake, pos.y + bob);
 
-      const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, 30);
-      aura.addColorStop(0, this.stressed ? "rgba(255, 122, 107, 0.48)" : "rgba(182, 166, 255, 0.38)");
+      const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, 32);
+      aura.addColorStop(
+        0,
+        this.critical || this.stressed ? "rgba(255, 122, 107, 0.52)" : "rgba(182, 166, 255, 0.38)"
+      );
       aura.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(0, 0, 30, 0, Math.PI * 2);
+      ctx.arc(0, 0, 32, 0, Math.PI * 2);
       ctx.fill();
+
+      // Stability arc indicator
+      if (this.onTiltingBeam || this.integrity < 0.99) {
+        ctx.strokeStyle = this.critical ? "#ff7a6b" : "#59f3e2";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.integrity);
+        ctx.stroke();
+      }
 
       const grad = ctx.createLinearGradient(-12, -18, 12, 18);
       grad.addColorStop(0, "#f0ebff");
@@ -578,7 +608,7 @@
   }
 
   /**
-   * 7. Tilting Beam: oscillating crystal emitter that sweeps a glowing beam across an arc.
+   * 7. Tilting Beam: oscillating or player-stabilized beam that affects crystal stability.
    */
   class TiltingBeam extends GameObject {
     constructor({
@@ -589,6 +619,8 @@
       tiltSpeed = 1.2,
       length = 120,
       color = "#4cf5e0",
+      interactive = false,
+      driftSpeed = 9,
     }) {
       super(gx, gy);
       this.baseAngleDeg = baseAngleDeg;
@@ -596,13 +628,40 @@
       this.tiltSpeed = tiltSpeed;
       this.length = length;
       this.color = color;
+      this.interactive = interactive;
+      this.driftSpeed = driftSpeed;
       this.currentAngleDeg = baseAngleDeg;
+      this.driftDir = 1;
+      this.hovered = false;
+    }
+
+    stabilize(stepDeg = 14) {
+      if (!this.interactive) return false;
+      if (Math.abs(this.currentAngleDeg - this.baseAngleDeg) <= stepDeg) {
+        this.currentAngleDeg = this.baseAngleDeg;
+        this.driftDir = -this.driftDir;
+      } else {
+        this.currentAngleDeg -= Math.sign(this.currentAngleDeg - this.baseAngleDeg) * stepDeg;
+      }
+      return true;
     }
 
     update(dt) {
       super.update(dt);
-      this.currentAngleDeg =
-        this.baseAngleDeg + Math.sin(this.age * this.tiltSpeed) * this.tiltAmplitudeDeg;
+      if (this.interactive) {
+        // Continuous tidal drift away from center
+        const tidePush = Math.sin(this.age * 0.7) >= 0 ? 1 : -1;
+        this.currentAngleDeg += (this.driftDir * this.driftSpeed + tidePush * 2.5) * dt;
+        const maxOffset = this.tiltAmplitudeDeg;
+        if (this.currentAngleDeg > this.baseAngleDeg + maxOffset) {
+          this.currentAngleDeg = this.baseAngleDeg + maxOffset;
+        } else if (this.currentAngleDeg < this.baseAngleDeg - maxOffset) {
+          this.currentAngleDeg = this.baseAngleDeg - maxOffset;
+        }
+      } else {
+        this.currentAngleDeg =
+          this.baseAngleDeg + Math.sin(this.age * this.tiltSpeed) * this.tiltAmplitudeDeg;
+      }
     }
 
     render(ctx, cellToWorld) {
@@ -612,27 +671,42 @@
       ctx.save();
       ctx.translate(pos.x, pos.y);
 
-      ctx.save();
-      ctx.rotate(rad);
-      ctx.globalCompositeOperation = "lighter";
-      const beamGrad = ctx.createLinearGradient(0, 0, this.length, 0);
-      beamGrad.addColorStop(0, "rgba(120, 255, 244, 0.85)");
-      beamGrad.addColorStop(1, "rgba(56, 232, 212, 0)");
-      ctx.strokeStyle = beamGrad;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(this.length, 0);
-      ctx.stroke();
-      ctx.restore();
+      if (this.interactive) {
+        // Balance platform bar
+        ctx.save();
+        ctx.rotate(rad);
+        ctx.strokeStyle = this.hovered ? "#b8fff8" : "#59f3e2";
+        ctx.lineWidth = 4;
+        ctx.shadowColor = this.color;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.moveTo(-36, 0);
+        ctx.lineTo(36, 0);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.rotate(rad);
+        ctx.globalCompositeOperation = "lighter";
+        const beamGrad = ctx.createLinearGradient(0, 0, this.length, 0);
+        beamGrad.addColorStop(0, "rgba(120, 255, 244, 0.85)");
+        beamGrad.addColorStop(1, "rgba(56, 232, 212, 0)");
+        ctx.strokeStyle = beamGrad;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(this.length, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       ctx.fillStyle = "#195a73";
-      ctx.strokeStyle = this.color;
+      ctx.strokeStyle = this.hovered ? "#ffffff" : this.color;
       ctx.lineWidth = 2;
       ctx.shadowColor = this.color;
       ctx.shadowBlur = 10;
       ctx.beginPath();
-      ctx.arc(0, 0, 13, 0, Math.PI * 2);
+      ctx.arc(0, 0, 12, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
@@ -641,23 +715,43 @@
   }
 
   /**
-   * 8. Calcifying Tide Barrier: organic reef barrier that calcifies and recedes with tidal cycles.
+   * 8. Calcifying Tide Barrier: organic reef barrier that moves and calcifies continuously.
    */
   class CalcifyingTideBarrier extends GameObject {
-    constructor({ gx, gy, cycleSpeed = 0.7, phase = 0, color = "#38e8d4" }) {
+    constructor({
+      gx,
+      gy,
+      cycleSpeed = 0.7,
+      phase = 0,
+      color = "#38e8d4",
+      moveAxis = null,
+      moveAmp = 0.85,
+      moveSpeed = 1.1,
+    }) {
       super(gx, gy);
+      this.baseGx = gx;
+      this.baseGy = gy;
       this.cycleSpeed = cycleSpeed;
       this.phase = phase;
       this.color = color;
+      this.moveAxis = moveAxis;
+      this.moveAmp = moveAmp;
+      this.moveSpeed = moveSpeed;
       this.calcification = 1;
       this.isSolid = true;
     }
 
     update(dt) {
       super.update(dt);
+      if (this.moveAxis === "x") {
+        this.gx = this.baseGx + Math.sin(this.age * this.moveSpeed + this.phase) * this.moveAmp;
+      } else if (this.moveAxis === "y") {
+        this.gy = this.baseGy + Math.sin(this.age * this.moveSpeed + this.phase) * this.moveAmp;
+      }
+
       if (this.cycleSpeed > 0) {
-        this.calcification = 0.5 + 0.5 * Math.sin(this.age * this.cycleSpeed + this.phase);
-        this.isSolid = this.calcification >= 0.45;
+        this.calcification = 0.55 + 0.45 * Math.sin(this.age * this.cycleSpeed + this.phase);
+        this.isSolid = this.moveAxis ? true : this.calcification >= 0.45;
       }
     }
 
