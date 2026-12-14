@@ -78,6 +78,7 @@
     triggerLevelComplete() {
       this.levels.markCurrentCompleted();
       this.audio.playLevelComplete();
+      this.ui.showToast("Reef Chamber Awakened!", "success", 2600);
 
       // Spawn celebratory bioluminescent completion waves from each awakened target
       const levelNum = this.activeLevel?.levelNumber;
@@ -117,6 +118,7 @@
     }
 
     triggerGameOver(reason = "The reef chamber lost resonance.") {
+      this.ui.showToast(reason, "error", 2800);
       this.ui.setGameOverReason(reason);
       this.setState(GameState.GAME_OVER);
     }
@@ -194,7 +196,11 @@
       this._computeGridMetrics();
       this._traceBeams();
       this.ui.updateHUD(this.activeLevel, this.levels.getTotalLevels());
+      this.ui.updateTargets(0, this.targetNodes.length);
+      this.ui.updateCurrentStatus(this.currentZones);
+      this.ui.updateTideWarning(this.tideBarriers);
       this.ui.updateStability(this.fragilePayloads.length > 0, 1);
+      this._warnedCritical = false;
       this.setState(GameState.PLAYING);
     }
 
@@ -573,7 +579,18 @@
         if (this.fragilePayloads.length > 0) {
           const minIntegrity = Math.min(...this.fragilePayloads.map((p) => p.integrity));
           this.ui.updateStability(true, minIntegrity);
+          if (minIntegrity < 0.35 && !this._warnedCritical) {
+            this._warnedCritical = true;
+            this.ui.showToast("Warning: Crystal Stability Critical!", "warning", 2000);
+          } else if (minIntegrity >= 0.5) {
+            this._warnedCritical = false;
+          }
         }
+
+        const awakenedCount = this.targetNodes.filter((t) => t.awakened).length;
+        this.ui.updateTargets(awakenedCount, this.targetNodes.length);
+        this.ui.updateCurrentStatus(this.currentZones);
+        this.ui.updateTideWarning(this.tideBarriers);
 
         const validation = CC.validateLevelState({
           levelConfig: this.activeLevel,

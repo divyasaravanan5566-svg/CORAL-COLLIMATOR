@@ -13,12 +13,18 @@
       this.hud = document.getElementById("hud");
       this.hudLevelLabel = document.getElementById("hud-level-label");
       this.hudLevelName = document.getElementById("hud-level-name");
+      this.hudDifficulty = document.getElementById("hud-difficulty");
       this.hudAccuracy = document.getElementById("hud-accuracy");
+      this.hudTargets = document.getElementById("hud-targets");
+      this.hudCurrent = document.getElementById("hud-current");
+      this.hudTide = document.getElementById("hud-tide");
       this.hudStability = document.getElementById("hud-stability");
       this.hudStabilityFill = document.getElementById("hud-stability-fill");
       this.hudStabilityVal = document.getElementById("hud-stability-val");
+      this.hudToast = document.getElementById("hud-toast");
       this.hudHint = document.getElementById("hud-hint");
       this.hudHintText = document.getElementById("hud-hint-text");
+      this._toastTimer = null;
       this.touchControls = document.getElementById("touch-controls");
       this.btnTouchPrev = document.getElementById("btn-touch-prev");
       this.btnTouchNext = document.getElementById("btn-touch-next");
@@ -162,9 +168,55 @@
 
     updateHUD(level, total) {
       if (!level) return;
-      this.hudLevelLabel.textContent = `Level ${level.levelNumber} / ${total} · ${level.difficulty}`;
+      this.hudLevelLabel.textContent = `Level ${level.levelNumber} / ${total}`;
       this.hudLevelName.textContent = level.name;
+      if (this.hudDifficulty) {
+        this.hudDifficulty.textContent = level.difficulty;
+      }
       this.updateAccuracy(0);
+    }
+
+    updateTargets(awakenedCount, totalCount) {
+      if (!this.hudTargets) return;
+      this.hudTargets.textContent = `Targets: ${awakenedCount} / ${totalCount}`;
+    }
+
+    updateCurrentStatus(zones) {
+      if (!this.hudCurrent) return;
+      const hasZones = zones && zones.length > 0;
+      this.hudCurrent.classList.toggle("hidden", !hasZones);
+      if (!hasZones) return;
+
+      const z = zones[0];
+      const deg = ((Math.round(z.activeDeg) % 360) + 360) % 360;
+      const arrow =
+        deg === 270 ? "↑" : deg === 90 ? "↓" : deg === 180 ? "←" : "→";
+      this.hudCurrent.textContent = `Current: ${arrow} (${z.timeUntilSwitch.toFixed(1)}s)`;
+    }
+
+    updateTideWarning(barriers) {
+      if (!this.hudTide) return;
+      const hasBarriers = barriers && barriers.length > 0;
+      this.hudTide.classList.toggle("hidden", !hasBarriers);
+      if (!hasBarriers) return;
+
+      const anySolid = barriers.some((b) => b.isSolid);
+      this.hudTide.textContent = anySolid ? "Tide: Barrier Active" : "Tide: Path Clear";
+      this.hudTide.classList.toggle("hud-badge-warn", anySolid);
+    }
+
+    showToast(message, type = "success", durationMs = 2200) {
+      if (!this.hudToast) return;
+      if (this._toastTimer) clearTimeout(this._toastTimer);
+
+      this.hudToast.textContent = message;
+      this.hudToast.classList.remove("hidden", "toast-warning", "toast-error");
+      if (type === "warning") this.hudToast.classList.add("toast-warning");
+      if (type === "error") this.hudToast.classList.add("toast-error");
+
+      this._toastTimer = setTimeout(() => {
+        this.hudToast.classList.add("hidden");
+      }, durationMs);
     }
 
     updateAccuracy(percent) {

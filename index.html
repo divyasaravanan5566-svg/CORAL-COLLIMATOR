@@ -14,9 +14,14 @@
       <!-- In-Game HUD -->
       <header id="hud" class="hud hidden">
         <div class="hud-left">
+          <span class="hud-brand">Coral Collimator</span>
           <span id="hud-level-label" class="hud-badge">Level 1 / 6</span>
           <span id="hud-level-name" class="hud-title">Reef Awakening</span>
+          <span id="hud-difficulty" class="hud-badge hud-badge-dim">Introductory</span>
           <span id="hud-accuracy" class="hud-badge">Alignment: 0%</span>
+          <span id="hud-targets" class="hud-badge">Targets: 0 / 1</span>
+          <span id="hud-current" class="hud-badge hidden">Current: ↑</span>
+          <span id="hud-tide" class="hud-badge hud-badge-warn hidden">Tide: Clear</span>
           <div id="hud-stability" class="hud-meter hidden" title="Crystal Stability">
             <span class="hud-meter-label">Stability</span>
             <div class="hud-meter-track">
@@ -32,9 +37,13 @@
         </div>
       </header>
 
-      <!-- Beginner Hint / Alignment Feedback Banner -->
+      <!-- Floating Notification Toast -->
+      <div id="hud-toast" class="hud-toast hidden" role="status" aria-live="polite"></div>
+
+      <!-- Beginner Hint / Alignment Feedback & Control Hint Banner -->
       <div id="hud-hint" class="hud-hint hidden">
         <span id="hud-hint-text"></span>
+        <span class="hud-hint-keys">Click/Drag: Aim · Arrows: Select · Space: Stabilize · R: Restart · Esc: Pause</span>
       </div>
 
       <!-- On-Screen Mobile / Touch Controls -->

@@ -80,21 +80,44 @@ body {
 .hud-left,
 .hud-right {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   pointer-events: auto;
 }
 
+.hud-brand {
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9bf6ec;
+  margin-right: 4px;
+}
+
 .hud-badge {
-  padding: 5px 12px;
+  padding: 4px 10px;
   border-radius: 999px;
   background: linear-gradient(135deg, rgba(56, 232, 212, 0.18), rgba(23, 195, 178, 0.1));
   border: 1px solid rgba(56, 232, 212, 0.45);
-  box-shadow: 0 0 14px rgba(56, 232, 212, 0.18);
+  box-shadow: 0 0 14px rgba(56, 232, 212, 0.16);
   color: var(--accent-cyan);
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
+}
+
+.hud-badge-dim {
+  background: rgba(12, 42, 70, 0.72);
+  border-color: rgba(147, 188, 199, 0.32);
+  color: var(--text-muted);
+  box-shadow: none;
+}
+
+.hud-badge-warn {
+  background: rgba(255, 122, 107, 0.16);
+  border-color: rgba(255, 122, 107, 0.48);
+  color: #ffb8ad;
 }
 
 .hud-title {
@@ -167,6 +190,40 @@ body {
 .hud-hint.hint-success {
   border-color: rgba(89, 243, 226, 0.78);
   color: #b8fff8;
+}
+
+.hud-hint-keys {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.hud-toast {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: rgba(4, 22, 40, 0.92);
+  border: 1px solid rgba(89, 243, 226, 0.65);
+  box-shadow: 0 10px 28px rgba(0, 5, 14, 0.65);
+  color: #e8ffff;
+  font-size: 0.84rem;
+  font-weight: 600;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.hud-toast.toast-warning {
+  border-color: rgba(255, 209, 128, 0.75);
+  color: #ffe3b0;
+}
+
+.hud-toast.toast-error {
+  border-color: rgba(255, 122, 107, 0.85);
+  color: #ffc5bc;
 }
 
 .controls-legend {
