@@ -12,9 +12,10 @@
     {
       levelNumber: 1,
       id: 1,
-      name: "Tidal Awakening",
+      name: "Reef Awakening",
+      theme: "Bioluminescent Reef Shelves",
       difficulty: "Introductory",
-      subtitle: "Align the two-node collimator to focus the beam into the coral aperture.",
+      subtitle: "Click the two-node collimator (or press Space) to align the parallel beam into the coral aperture.",
       cols: 9,
       rows: 5,
       background: {
@@ -24,10 +25,10 @@
         glowColor: "rgba(30, 165, 190, 0.16)",
         rayAlpha: 0.055,
       },
-      playerStart: { gx: 4, gy: 2, selectedIndex: 1 },
+      playerStart: { gx: 4, gy: 2, selectedIndex: 0 },
       collimators: [{ id: "c1", gx: 4, gy: 2, angleDeg: 45, type: "two-node" }],
       beamConfig: {
-        emitter: { gx: 1, gy: 2, angleDeg: 0, color: "#38e8d4", adjustable: true, beamWidth: 10 },
+        emitter: { gx: 1, gy: 2, angleDeg: 0, color: "#38e8d4", adjustable: false, beamWidth: 10 },
         tiltingBeams: [],
         maxBounces: 8,
       },

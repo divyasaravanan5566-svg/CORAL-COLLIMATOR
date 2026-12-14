@@ -14,6 +14,8 @@
       this.hudLevelLabel = document.getElementById("hud-level-label");
       this.hudLevelName = document.getElementById("hud-level-name");
       this.hudAccuracy = document.getElementById("hud-accuracy");
+      this.hudHint = document.getElementById("hud-hint");
+      this.hudHintText = document.getElementById("hud-hint-text");
 
       this.screenMenu = document.getElementById("screen-menu");
       this.screenLevels = document.getElementById("screen-levels");
@@ -154,6 +156,13 @@
       this.hudAccuracy.textContent = `Alignment: ${clamped}%`;
     }
 
+    updateHint(message, tone = "neutral") {
+      if (!this.hudHint || !this.hudHintText) return;
+      this.hudHintText.textContent = message;
+      this.hudHint.classList.toggle("hint-warning", tone === "warning");
+      this.hudHint.classList.toggle("hint-success", tone === "success");
+    }
+
     setGameOverReason(reason) {
       if (this.gameOverReason && reason) {
         this.gameOverReason.textContent = reason;
@@ -174,6 +183,9 @@
         state === S.LEVEL_COMPLETED ||
         state === S.GAME_OVER;
       this.hud.classList.toggle("hidden", !showHud);
+      if (this.hudHint) {
+        this.hudHint.classList.toggle("hidden", state !== S.PLAYING);
+      }
 
       if (state === S.LEVEL_SELECT) {
         this.renderLevelSelect();

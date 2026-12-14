@@ -232,6 +232,17 @@
       this.beamSegments = result.segments;
       this.alignmentAccuracy = result.accuracy;
       this.ui.updateAccuracy(this.alignmentAccuracy);
+
+      const anyMisaligned = this.collimators.some((c) => c.misaligned);
+      const anyReceiving = this.targetNodes.some((t) => t.receivingBeam);
+
+      if (anyReceiving) {
+        this.ui.updateHint("Beam connected! Hold steady to awaken the coral aperture.", "success");
+      } else if (anyMisaligned) {
+        this.ui.updateHint("Collimator misaligned — rotate the crystal to narrow and align the beam.", "warning");
+      } else {
+        this.ui.updateHint(this.activeLevel.subtitle, "neutral");
+      }
     }
 
     _bindInputEvents() {
@@ -345,7 +356,13 @@
 
         this._traceBeams();
 
-        for (const target of this.targetNodes) target.update(dt);
+        for (const target of this.targetNodes) {
+          target.update(dt);
+          if (target.receivingBeam && Math.random() < dt * 8) {
+            const pos = this.cellToWorld(target.gx, target.gy);
+            this.particles.emitBurst(pos.x, pos.y, "#59f3e2", 2);
+          }
+        }
         for (const payload of this.fragilePayloads) {
           payload.update(dt);
           if (this.activeLevel.loseConditions?.shatterOnFragileHit && payload.shattered) {
