@@ -169,6 +169,7 @@
       this._computeGridMetrics();
       this._traceBeams();
       this.ui.updateHUD(this.activeLevel, this.levels.getTotalLevels());
+      this.ui.updateStability(this.fragilePayloads.length > 0, 1);
       this.setState(GameState.PLAYING);
     }
 
@@ -431,9 +432,15 @@
           if (this.activeLevel.loseConditions?.shatterOnFragileHit && payload.shattered) {
             const pos = this.cellToWorld(payload.gx, payload.gy);
             this.particles.emitBurst(pos.x, pos.y, "#ff7a6b", 24);
+            this.ui.updateStability(true, 0);
             this.triggerGameOver("A fragile crystal payload shattered under the beam.");
             return;
           }
+        }
+
+        if (this.fragilePayloads.length > 0) {
+          const minIntegrity = Math.min(...this.fragilePayloads.map((p) => p.integrity));
+          this.ui.updateStability(true, minIntegrity);
         }
 
         const winCfg = this.activeLevel.winConditions || {};

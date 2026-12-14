@@ -14,6 +14,9 @@
       this.hudLevelLabel = document.getElementById("hud-level-label");
       this.hudLevelName = document.getElementById("hud-level-name");
       this.hudAccuracy = document.getElementById("hud-accuracy");
+      this.hudStability = document.getElementById("hud-stability");
+      this.hudStabilityFill = document.getElementById("hud-stability-fill");
+      this.hudStabilityVal = document.getElementById("hud-stability-val");
       this.hudHint = document.getElementById("hud-hint");
       this.hudHintText = document.getElementById("hud-hint-text");
 
@@ -154,6 +157,17 @@
       if (!this.hudAccuracy) return;
       const clamped = Math.max(0, Math.min(100, Math.round(percent)));
       this.hudAccuracy.textContent = `Alignment: ${clamped}%`;
+    }
+
+    updateStability(hasPayloads, minIntegrity = 1) {
+      if (!this.hudStability) return;
+      this.hudStability.classList.toggle("hidden", !hasPayloads);
+      if (!hasPayloads) return;
+
+      const pct = Math.max(0, Math.min(100, Math.round(minIntegrity * 100)));
+      this.hudStabilityFill.style.width = `${pct}%`;
+      this.hudStabilityVal.textContent = `${pct}%`;
+      this.hudStability.classList.toggle("critical", minIntegrity < 0.35);
     }
 
     updateHint(message, tone = "neutral") {

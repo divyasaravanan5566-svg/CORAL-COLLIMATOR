@@ -763,6 +763,9 @@
         this.gx = this.baseGx + Math.sin(this.age * this.moveSpeed + this.phase) * this.moveAmp;
       } else if (this.moveAxis === "y") {
         this.gy = this.baseGy + Math.sin(this.age * this.moveSpeed + this.phase) * this.moveAmp;
+      } else if (this.moveAxis === "circle") {
+        this.gx = this.baseGx + Math.cos(this.age * this.moveSpeed + this.phase) * this.moveAmp;
+        this.gy = this.baseGy + Math.sin(this.age * this.moveSpeed + this.phase) * this.moveAmp;
       }
 
       if (this.cycleSpeed > 0) {
