@@ -84,7 +84,6 @@
       ctx.arc(0, 0, highlight ? 44 : 38, 0, Math.PI * 2);
       ctx.fill();
 
-      // Rotating alignment ring
       ctx.save();
       ctx.rotate(this.ringAngle);
       ctx.strokeStyle = highlight ? "#b8fff8" : "rgba(120, 255, 244, 0.65)";
@@ -95,7 +94,6 @@
       ctx.stroke();
       ctx.restore();
 
-      // Directional nozzle
       ctx.save();
       ctx.rotate(rad);
       ctx.fillStyle = "#59f3e2";
@@ -109,7 +107,6 @@
       ctx.fill();
       ctx.restore();
 
-      // Pearl core
       ctx.shadowColor = this.color;
       ctx.shadowBlur = 16 * pulse;
       ctx.fillStyle = "#e4fffd";
@@ -122,8 +119,8 @@
   }
 
   /**
-   * 2. Parallel Particle Beam: renders a collimated stream of glowing particles
-   * along a linear segment with smooth animated energy pulses.
+   * 2. Parallel Particle Beam: renders a multi-ray parallel particle stream
+   * with distinct visual states for uncollimated, collimated, and misaligned beams.
    */
   class ParallelParticleBeam {
     constructor({
@@ -133,7 +130,8 @@
       y2 = 0,
       width = 8,
       color = "#38e8d4",
-      collimated = true,
+      collimated = false,
+      misaligned = false,
       intensity = 1,
     }) {
       this.x1 = x1;
@@ -143,6 +141,7 @@
       this.width = width;
       this.color = color;
       this.collimated = collimated;
+      this.misaligned = misaligned;
       this.intensity = intensity;
       this.phase = 0;
     }
@@ -155,58 +154,76 @@
     }
 
     update(dt) {
-      this.phase = (this.phase + dt * 1.8) % 1;
+      this.phase = (this.phase + dt * 1.9) % 1;
     }
 
-    render(ctx) {
+    render(ctx, phaseOverride = null) {
       const dx = this.x2 - this.x1;
       const dy = this.y2 - this.y1;
       const len = Math.hypot(dx, dy);
       if (len < 2) return;
 
       const angle = Math.atan2(dy, dx);
+      const phase = phaseOverride !== null ? phaseOverride : this.phase;
+      const beamColor = this.misaligned ? "#ff8b6b" : this.color;
+      const halfSpread = this.misaligned ? 14 : this.collimated ? 5 : 13;
 
       ctx.save();
       ctx.translate(this.x1, this.y1);
       ctx.rotate(angle);
       ctx.globalCompositeOperation = "lighter";
 
-      // Outer bioluminescent beam aura
-      const outerGrad = ctx.createLinearGradient(0, -this.width, 0, this.width);
-      outerGrad.addColorStop(0, "rgba(56, 232, 212, 0)");
-      outerGrad.addColorStop(0.5, "rgba(56, 232, 212, 0.32)");
-      outerGrad.addColorStop(1, "rgba(56, 232, 212, 0)");
+      // Outer bioluminescent envelope
+      const outerGrad = ctx.createLinearGradient(0, -halfSpread, 0, halfSpread);
+      outerGrad.addColorStop(0, "rgba(0, 0, 0, 0)");
+      outerGrad.addColorStop(
+        0.5,
+        this.misaligned ? "rgba(255, 139, 107, 0.32)" : "rgba(56, 232, 212, 0.3)"
+      );
+      outerGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
 
       ctx.fillStyle = outerGrad;
       ctx.beginPath();
-      ctx.moveTo(0, -this.width);
-      ctx.lineTo(len, this.collimated ? -this.width : -this.width * 1.65);
-      ctx.lineTo(len, this.collimated ? this.width : this.width * 1.65);
-      ctx.lineTo(0, this.width);
+      ctx.moveTo(0, -halfSpread * 0.7);
+      ctx.lineTo(len, this.collimated ? -halfSpread * 0.7 : -halfSpread * 1.45);
+      ctx.lineTo(len, this.collimated ? halfSpread * 0.7 : halfSpread * 1.45);
+      ctx.lineTo(0, halfSpread * 0.7);
       ctx.closePath();
       ctx.fill();
 
-      // Bright parallel core
-      ctx.strokeStyle = "#c8fff9";
-      ctx.lineWidth = this.collimated ? 2.4 : 1.6;
-      ctx.shadowColor = this.color;
-      ctx.shadowBlur = 12;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(len, 0);
-      ctx.stroke();
+      // Parallel particle rays (3 parallel sub-rays when collimated, diverging when not)
+      const offsets = this.collimated ? [-3.5, 0, 3.5] : [-6, 0, 6];
+      const diverge = this.misaligned ? 14 : this.collimated ? 0 : 7;
 
-      // Animated streaming particle motes along the parallel beam
-      const spacing = 36;
+      offsets.forEach((off, idx) => {
+        ctx.strokeStyle =
+          idx === 1
+            ? this.misaligned
+              ? "#ffd0c2"
+              : "#e2fffc"
+            : this.misaligned
+              ? "rgba(255, 139, 107, 0.65)"
+              : "rgba(92, 246, 230, 0.65)";
+        ctx.lineWidth = idx === 1 ? (this.collimated ? 2.4 : 1.7) : 1.1;
+        ctx.shadowColor = beamColor;
+        ctx.shadowBlur = idx === 1 ? 12 : 6;
+        ctx.beginPath();
+        ctx.moveTo(0, off);
+        ctx.lineTo(len, off + Math.sign(off) * diverge);
+        ctx.stroke();
+      });
+
+      // Streaming particle motes
+      const spacing = 34;
       const count = Math.max(1, Math.floor(len / spacing));
       ctx.shadowBlur = 8;
       for (let i = 0; i < count; i++) {
-        const t = ((i / count) + this.phase) % 1;
+        const t = ((i / count) + phase) % 1;
         const px = t * len;
-        const py = this.collimated ? 0 : Math.sin(t * 10 + i) * 3;
-        ctx.fillStyle = "#ffffff";
+        const py = this.collimated ? 0 : Math.sin(t * 9 + i) * 4;
+        ctx.fillStyle = this.misaligned ? "#ffd2c4" : "#ffffff";
         ctx.beginPath();
-        ctx.arc(px, py, 2.1, 0, Math.PI * 2);
+        ctx.arc(px, py, this.collimated ? 2.2 : 1.7, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -215,8 +232,7 @@
   }
 
   /**
-   * 3. Two-Node Collimator (and crystal optics): focuses and aligns beams
-   * using two coupled crystal aperture nodes with adjustable beam alignment.
+   * 3. Two-Node Collimator (plus mirror & splitter optics).
    */
   class Collimator extends GameObject {
     constructor({
@@ -228,6 +244,7 @@
       color = "#38e8d4",
       locked = false,
       nodeSpacing = 14,
+      triSplitter = false,
     }) {
       super(gx, gy);
       this.id = id;
@@ -237,9 +254,11 @@
       this.color = color;
       this.locked = locked;
       this.nodeSpacing = nodeSpacing;
+      this.triSplitter = triSplitter;
       this.hovered = false;
       this.selected = false;
       this.energized = false;
+      this.misaligned = false;
     }
 
     rotate(stepDeg = 45) {
@@ -270,22 +289,32 @@
 
       const auraRadius = activeHighlight ? 40 : 32;
       const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, auraRadius);
-      aura.addColorStop(0, activeHighlight ? "rgba(76, 245, 224, 0.38)" : "rgba(56, 232, 212, 0.2)");
-      aura.addColorStop(1, "rgba(56, 232, 212, 0)");
+      if (this.misaligned) {
+        aura.addColorStop(0, "rgba(255, 122, 107, 0.42)");
+        aura.addColorStop(1, "rgba(255, 122, 107, 0)");
+      } else {
+        aura.addColorStop(
+          0,
+          activeHighlight ? "rgba(76, 245, 224, 0.38)" : "rgba(56, 232, 212, 0.2)"
+        );
+        aura.addColorStop(1, "rgba(56, 232, 212, 0)");
+      }
       ctx.fillStyle = aura;
       ctx.beginPath();
       ctx.arc(0, 0, auraRadius, 0, Math.PI * 2);
       ctx.fill();
 
-      // Pedestal alignment ring
+      // Pedestal alignment ring (pulses coral if misaligned)
       ctx.beginPath();
       ctx.arc(0, 0, 24, 0, Math.PI * 2);
-      ctx.strokeStyle = this.selected
-        ? "rgba(180, 255, 248, 0.94)"
-        : this.hovered
-          ? "rgba(120, 255, 240, 0.72)"
-          : "rgba(56, 232, 212, 0.28)";
-      ctx.lineWidth = activeHighlight ? 1.9 : 1.1;
+      ctx.strokeStyle = this.misaligned
+        ? "rgba(255, 132, 110, 0.88)"
+        : this.selected
+          ? "rgba(180, 255, 248, 0.94)"
+          : this.hovered
+            ? "rgba(120, 255, 240, 0.72)"
+            : "rgba(56, 232, 212, 0.28)";
+      ctx.lineWidth = activeHighlight || this.misaligned ? 2 : 1.1;
       ctx.stroke();
 
       ctx.rotate(rad);
@@ -303,14 +332,14 @@
 
     _drawTwoNodeCollimator(ctx, pulse) {
       const d = this.nodeSpacing;
+      const tint = this.misaligned ? "#ff8b6b" : this.color;
 
-      // Glowing energy bridge between the two collimator nodes
       const bridgeGrad = ctx.createLinearGradient(-d, 0, d, 0);
-      bridgeGrad.addColorStop(0, "#1796a8");
-      bridgeGrad.addColorStop(0.5, "#9cfcf2");
-      bridgeGrad.addColorStop(1, "#1796a8");
+      bridgeGrad.addColorStop(0, this.misaligned ? "#8c352c" : "#1796a8");
+      bridgeGrad.addColorStop(0.5, this.misaligned ? "#ffc0b5" : "#9cfcf2");
+      bridgeGrad.addColorStop(1, this.misaligned ? "#8c352c" : "#1796a8");
 
-      ctx.shadowColor = this.color;
+      ctx.shadowColor = tint;
       ctx.shadowBlur = 12 * pulse;
       ctx.strokeStyle = bridgeGrad;
       ctx.lineWidth = 4.5;
@@ -319,9 +348,12 @@
       ctx.lineTo(d, 0);
       ctx.stroke();
 
-      // Entry node & exit node crystals
       [-d, d].forEach((nx, idx) => {
-        ctx.fillStyle = idx === 1 ? "#b8fff8" : "#4cf5e0";
+        ctx.fillStyle = this.misaligned
+          ? "#ffb4a6"
+          : idx === 1
+            ? "#b8fff8"
+            : "#4cf5e0";
         ctx.beginPath();
         ctx.moveTo(nx, -10);
         ctx.lineTo(nx + 7, 0);
@@ -331,7 +363,6 @@
         ctx.fill();
       });
 
-      // Central focusing jewel
       ctx.shadowBlur = 0;
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
@@ -398,7 +429,7 @@
    * 5. Target Aperture: bioluminescent coral aperture that charges when aligned with a beam.
    */
   class TargetAperture extends GameObject {
-    constructor({ gx, gy, color = "#ff7a6b", apertureRadius = 18 }) {
+    constructor({ gx, gy, color = "#ff7a6b", apertureRadius = 19 }) {
       super(gx, gy);
       this.color = color;
       this.apertureRadius = apertureRadius;
@@ -409,7 +440,7 @@
 
     update(dt) {
       super.update(dt);
-      const rate = this.receivingBeam ? 1.4 : -0.8;
+      const rate = this.receivingBeam ? 1.5 : -0.9;
       this.charge = Math.max(0, Math.min(1, this.charge + rate * dt));
       this.awakened = this.charge >= 0.99;
     }
@@ -417,20 +448,31 @@
     render(ctx, cellToWorld) {
       const pos = cellToWorld(this.gx, this.gy);
       const pulse = 0.85 + 0.15 * Math.sin(this.age * 2.4 + this.gx);
-      const activeColor = this.awakened ? "#59f3e2" : this.color;
+      const activeColor = this.awakened ? "#59f3e2" : this.receivingBeam ? "#ffd180" : this.color;
 
       ctx.save();
       ctx.translate(pos.x, pos.y);
 
       const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 36);
-      aura.addColorStop(0, this.awakened ? "rgba(76, 245, 224, 0.45)" : "rgba(255, 122, 107, 0.34)");
+      aura.addColorStop(
+        0,
+        this.awakened ? "rgba(76, 245, 224, 0.48)" : "rgba(255, 122, 107, 0.34)"
+      );
       aura.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = aura;
       ctx.beginPath();
       ctx.arc(0, 0, 36, 0, Math.PI * 2);
       ctx.fill();
 
-      // Organic coral aperture petals
+      // Charge progress ring
+      if (this.charge > 0.02) {
+        ctx.strokeStyle = "#7ffcf0";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.charge);
+        ctx.stroke();
+      }
+
       ctx.strokeStyle = activeColor;
       ctx.lineWidth = 2.4;
       ctx.shadowColor = activeColor;
@@ -452,7 +494,6 @@
         ctx.fill();
       }
 
-      // Inner aperture ring
       ctx.fillStyle = "#102336";
       ctx.beginPath();
       ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
@@ -464,7 +505,7 @@
   }
 
   /**
-   * 6. Fragile Crystal Payload: delicate bioluminescent crystal that must be protected.
+   * 6. Fragile Crystal Payload: delicate bioluminescent crystal that shatters if struck.
    */
   class FragileCrystalPayload extends GameObject {
     constructor({ gx, gy, color = "#a594ff", integrity = 1 }) {
@@ -479,24 +520,26 @@
       super.update(dt);
       if (this.shattered) return;
       if (this.stressed) {
-        this.integrity = Math.max(0, this.integrity - 0.35 * dt);
+        this.integrity = Math.max(0, this.integrity - 0.65 * dt);
         if (this.integrity <= 0) this.shattered = true;
       } else {
-        this.integrity = Math.min(1, this.integrity + 0.2 * dt);
+        this.integrity = Math.min(1, this.integrity + 0.25 * dt);
       }
     }
 
     render(ctx, cellToWorld) {
       const pos = cellToWorld(this.gx, this.gy);
       const bob = Math.sin(this.age * 2.1 + this.gx) * 2.5;
+      const shake = this.stressed ? (Math.random() - 0.5) * 3 : 0;
       const pulse = 0.8 + 0.2 * Math.sin(this.age * 3.5);
+      const tint = this.stressed ? "#ff7a6b" : this.color;
 
       ctx.save();
-      ctx.translate(pos.x, pos.y + bob);
+      ctx.translate(pos.x + shake, pos.y + bob);
 
       const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, 30);
-      aura.addColorStop(0, "rgba(182, 166, 255, 0.38)");
-      aura.addColorStop(1, "rgba(165, 148, 255, 0)");
+      aura.addColorStop(0, this.stressed ? "rgba(255, 122, 107, 0.48)" : "rgba(182, 166, 255, 0.38)");
+      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = aura;
       ctx.beginPath();
       ctx.arc(0, 0, 30, 0, Math.PI * 2);
@@ -504,10 +547,10 @@
 
       const grad = ctx.createLinearGradient(-12, -18, 12, 18);
       grad.addColorStop(0, "#f0ebff");
-      grad.addColorStop(0.5, this.color);
+      grad.addColorStop(0.5, tint);
       grad.addColorStop(1, "#4c3f99");
 
-      ctx.shadowColor = this.color;
+      ctx.shadowColor = tint;
       ctx.shadowBlur = 14 * pulse;
       ctx.fillStyle = grad;
       ctx.beginPath();
@@ -520,7 +563,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Delicate internal facet lines
       ctx.shadowBlur = 0;
       ctx.strokeStyle = "rgba(255, 255, 255, 0.6)";
       ctx.lineWidth = 1;
@@ -570,7 +612,6 @@
       ctx.save();
       ctx.translate(pos.x, pos.y);
 
-      // Sweeping glowing beam
       ctx.save();
       ctx.rotate(rad);
       ctx.globalCompositeOperation = "lighter";
@@ -585,7 +626,6 @@
       ctx.stroke();
       ctx.restore();
 
-      // Pivot crystal housing
       ctx.fillStyle = "#195a73";
       ctx.strokeStyle = this.color;
       ctx.lineWidth = 2;
@@ -623,12 +663,12 @@
 
     render(ctx, cellToWorld, cellSize) {
       const pos = cellToWorld(this.gx, this.gy);
-      const scale = 0.55 + 0.45 * this.calcification;
+      const scale = 0.5 + 0.5 * this.calcification;
       const r = cellSize * 0.36 * scale;
 
       ctx.save();
       ctx.translate(pos.x, pos.y);
-      ctx.globalAlpha = 0.45 + 0.55 * this.calcification;
+      ctx.globalAlpha = 0.32 + 0.68 * this.calcification;
 
       const grad = ctx.createRadialGradient(-r * 0.2, -r * 0.2, 2, 0, 0, r);
       grad.addColorStop(0, "#2c7a8c");
@@ -636,10 +676,10 @@
       grad.addColorStop(1, "#081c2b");
 
       ctx.fillStyle = grad;
-      ctx.strokeStyle = this.isSolid ? "rgba(89, 243, 226, 0.58)" : "rgba(89, 243, 226, 0.22)";
+      ctx.strokeStyle = this.isSolid ? "rgba(89, 243, 226, 0.62)" : "rgba(89, 243, 226, 0.2)";
       ctx.lineWidth = 1.6;
       ctx.shadowColor = this.color;
-      ctx.shadowBlur = this.isSolid ? 10 : 3;
+      ctx.shadowBlur = this.isSolid ? 10 : 2;
 
       ctx.beginPath();
       ctx.moveTo(0, -r);
@@ -652,7 +692,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // Glowing mineral vein
       ctx.shadowBlur = 0;
       ctx.strokeStyle = "rgba(156, 252, 242, 0.55)";
       ctx.lineWidth = 1.2;
@@ -708,6 +747,231 @@
     }
   }
 
+  /**
+   * Deterministic 2D ray-tracing & collimator physics solver.
+   */
+  class RayTracer {
+    static rayCircleIntersect(ox, oy, dx, dy, cx, cy, radius) {
+      const fx = ox - cx;
+      const fy = oy - cy;
+      const b = 2 * (fx * dx + fy * dy);
+      const c = fx * fx + fy * fy - radius * radius;
+      const disc = b * b - 4 * c;
+      if (disc < 0) return null;
+
+      const sqrtDisc = Math.sqrt(disc);
+      const t1 = (-b - sqrtDisc) / 2;
+      const t2 = (-b + sqrtDisc) / 2;
+
+      if (t1 > 2) return t1;
+      if (t2 > 2) return t2;
+      return null;
+    }
+
+    static trace({
+      emitter,
+      collimators,
+      targets,
+      obstacles,
+      tideBarriers,
+      fragilePayloads,
+      cellToWorld,
+      cellSize,
+      bounds,
+    }) {
+      // Reset per-frame interaction flags
+      for (const col of collimators) {
+        col.energized = false;
+        col.misaligned = false;
+      }
+      for (const target of targets) {
+        target.receivingBeam = false;
+      }
+      for (const payload of fragilePayloads) {
+        payload.stressed = false;
+      }
+
+      const segments = [];
+      const maxBounces = 10;
+      const startPos = cellToWorld(emitter.gx, emitter.gy);
+      const startRad = (emitter.visualAngleDeg * Math.PI) / 180;
+
+      const queue = [
+        {
+          ox: startPos.x,
+          oy: startPos.y,
+          dx: Math.cos(startRad),
+          dy: Math.sin(startRad),
+          collimated: false,
+          accuracy: 1.0,
+          depth: 0,
+          ignoreObj: emitter,
+        },
+      ];
+
+      let bestAccuracy = 0;
+
+      while (queue.length > 0) {
+        const ray = queue.shift();
+        if (ray.depth >= maxBounces) continue;
+
+        let closestT = 1600;
+        let hit = null;
+
+        const testObject = (obj, radius, kind) => {
+          if (obj === ray.ignoreObj) return;
+          const pos = cellToWorld(obj.gx, obj.gy);
+          const t = RayTracer.rayCircleIntersect(ray.ox, ray.oy, ray.dx, ray.dy, pos.x, pos.y, radius);
+          if (t !== null && t < closestT) {
+            closestT = t;
+            hit = { kind, obj, pos, t };
+          }
+        };
+
+        for (const obs of obstacles) testObject(obs, cellSize * 0.36, "obstacle");
+        for (const barrier of tideBarriers) {
+          if (barrier.isSolid) {
+            const scale = 0.5 + 0.5 * barrier.calcification;
+            testObject(barrier, cellSize * 0.34 * scale, "barrier");
+          }
+        }
+        for (const payload of fragilePayloads) {
+          if (!payload.shattered) testObject(payload, 18, "fragile");
+        }
+        for (const target of targets) testObject(target, target.apertureRadius, "target");
+        for (const col of collimators) testObject(col, 20, "collimator");
+
+        // Clamp to viewport bounds if nothing hit
+        if (!hit) {
+          const ex = ray.ox + ray.dx * closestT;
+          const ey = ray.oy + ray.dy * closestT;
+          segments.push(
+            new ParallelParticleBeam({
+              x1: ray.ox,
+              y1: ray.oy,
+              x2: ex,
+              y2: ey,
+              color: emitter.color,
+              collimated: ray.collimated,
+            })
+          );
+          continue;
+        }
+
+        const hitX = ray.ox + ray.dx * hit.t;
+        const hitY = ray.oy + ray.dy * hit.t;
+
+        segments.push(
+          new ParallelParticleBeam({
+            x1: ray.ox,
+            y1: ray.oy,
+            x2: hit.kind === "collimator" ? hit.pos.x : hitX,
+            y2: hit.kind === "collimator" ? hit.pos.y : hitY,
+            color: emitter.color,
+            collimated: ray.collimated,
+          })
+        );
+
+        if (hit.kind === "fragile") {
+          hit.obj.stressed = true;
+        } else if (hit.kind === "target") {
+          const beamAccuracy = ray.collimated ? ray.accuracy : ray.accuracy * 0.65;
+          bestAccuracy = Math.max(bestAccuracy, beamAccuracy * 100);
+          if (ray.collimated) {
+            hit.obj.receivingBeam = true;
+          }
+        } else if (hit.kind === "collimator") {
+          const col = hit.obj;
+          col.energized = true;
+
+          if (col.type === "two-node") {
+            const colRad = (col.visualAngleDeg * Math.PI) / 180;
+            let cx = Math.cos(colRad);
+            let cy = Math.sin(colRad);
+            let dot = ray.dx * cx + ray.dy * cy;
+
+            // Bidirectional axis alignment
+            if (dot < 0) {
+              cx = -cx;
+              cy = -cy;
+              dot = -dot;
+            }
+
+            const angleDiffDeg = (Math.acos(Math.min(1, Math.max(-1, dot))) * 180) / Math.PI;
+
+            if (angleDiffDeg <= 25) {
+              const factor = Math.cos((angleDiffDeg * Math.PI) / 180);
+              queue.push({
+                ox: hit.pos.x,
+                oy: hit.pos.y,
+                dx: cx,
+                dy: cy,
+                collimated: true,
+                accuracy: ray.accuracy * factor,
+                depth: ray.depth + 1,
+                ignoreObj: col,
+              });
+            } else {
+              col.misaligned = true;
+              // Short misaligned flare feedback
+              segments.push(
+                new ParallelParticleBeam({
+                  x1: hit.pos.x,
+                  y1: hit.pos.y,
+                  x2: hit.pos.x + ray.dx * 48,
+                  y2: hit.pos.y + ray.dy * 48,
+                  collimated: false,
+                  misaligned: true,
+                })
+              );
+            }
+          } else if (col.type === "mirror") {
+            // Mirror surface is along visualAngleDeg; normal is perpendicular
+            const normRad = ((col.visualAngleDeg + 90) * Math.PI) / 180;
+            const nx = Math.cos(normRad);
+            const ny = Math.sin(normRad);
+            const dot = ray.dx * nx + ray.dy * ny;
+            const rx = ray.dx - 2 * dot * nx;
+            const ry = ray.dy - 2 * dot * ny;
+            const len = Math.hypot(rx, ry) || 1;
+
+            queue.push({
+              ox: hit.pos.x,
+              oy: hit.pos.y,
+              dx: rx / len,
+              dy: ry / len,
+              collimated: ray.collimated,
+              accuracy: ray.accuracy,
+              depth: ray.depth + 1,
+              ignoreObj: col,
+            });
+          } else if (col.type === "splitter") {
+            const inAngle = Math.atan2(ray.dy, ray.dx);
+            const offsets = col.triSplitter
+              ? [-Math.PI / 2, 0, Math.PI / 2]
+              : [-Math.PI / 2, Math.PI / 2];
+
+            for (const off of offsets) {
+              const outAngle = inAngle + off;
+              queue.push({
+                ox: hit.pos.x,
+                oy: hit.pos.y,
+                dx: Math.cos(outAngle),
+                dy: Math.sin(outAngle),
+                collimated: ray.collimated,
+                accuracy: ray.accuracy,
+                depth: ray.depth + 1,
+                ignoreObj: col,
+              });
+            }
+          }
+        }
+      }
+
+      return { segments, accuracy: bestAccuracy };
+    }
+  }
+
   CC.GameObject = GameObject;
   CC.ParticleEmitter = ParticleEmitter;
   CC.ParallelParticleBeam = ParallelParticleBeam;
@@ -717,4 +981,5 @@
   CC.TiltingBeam = TiltingBeam;
   CC.CalcifyingTideBarrier = CalcifyingTideBarrier;
   CC.ObstacleRock = ObstacleRock;
+  CC.RayTracer = RayTracer;
 })(window);

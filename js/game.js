@@ -42,7 +42,9 @@
       // Active level & puzzle objects
       this.activeLevel = null;
       this.emitterNode = null;
-      this.primaryBeam = null;
+      this.beamSegments = [];
+      this.beamPhase = 0;
+      this.alignmentAccuracy = 0;
       this.targetNodes = [];
       this.obstacleNodes = [];
       this.collimators = [];
@@ -121,10 +123,9 @@
       this.particles.clearBursts();
 
       this.emitterNode = new CC.ParticleEmitter(this.activeLevel.emitter);
-      this.primaryBeam = new CC.ParallelParticleBeam({
-        color: this.activeLevel.emitter.color,
-        collimated: true,
-      });
+      this.beamSegments = [];
+      this.beamPhase = 0;
+      this.alignmentAccuracy = 0;
       this.targetNodes = this.activeLevel.targets.map((t) => new CC.TargetAperture(t));
       this.obstacleNodes = this.activeLevel.obstacles.map((o) => new CC.ObstacleRock(o.gx, o.gy));
       this.collimators = this.activeLevel.collimators.map((cfg) => new CC.Collimator(cfg));
@@ -145,7 +146,7 @@
 
       this._syncKeyboardSelection();
       this._computeGridMetrics();
-      this._updatePrimaryBeamPreview();
+      this._traceBeams();
       this.ui.updateHUD(this.activeLevel, this.levels.getTotalLevels());
       this.setState(GameState.PLAYING);
     }
@@ -216,17 +217,22 @@
       this.particles.emitBurst(pos.x, pos.y, node.color, 16);
     }
 
-    _updatePrimaryBeamPreview() {
-      if (!this.emitterNode || !this.primaryBeam) return;
-      const start = this.cellToWorld(this.emitterNode.gx, this.emitterNode.gy);
-      const rad = (this.emitterNode.visualAngleDeg * Math.PI) / 180;
-      const len = 260;
-      this.primaryBeam.setEndpoints(
-        start.x,
-        start.y,
-        start.x + Math.cos(rad) * len,
-        start.y + Math.sin(rad) * len
-      );
+    _traceBeams() {
+      if (!this.emitterNode || !this.activeLevel) return;
+      const result = CC.RayTracer.trace({
+        emitter: this.emitterNode,
+        collimators: this.collimators,
+        targets: this.targetNodes,
+        obstacles: this.obstacleNodes,
+        tideBarriers: this.tideBarriers,
+        fragilePayloads: this.fragilePayloads,
+        cellToWorld: (gx, gy) => this.cellToWorld(gx, gy),
+        cellSize: this.gridMetrics.cellSize,
+      });
+
+      this.beamSegments = result.segments;
+      this.alignmentAccuracy = result.accuracy;
+      this.ui.updateAccuracy(this.alignmentAccuracy);
     }
 
     _bindInputEvents() {
@@ -329,17 +335,31 @@
       this.player.update(dt);
 
       if (this.state === GameState.PLAYING && this.activeLevel) {
+        this.beamPhase = (this.beamPhase + dt * 1.9) % 1;
         if (this.emitterNode) {
           this.emitterNode.update(dt);
-          this._updatePrimaryBeamPreview();
         }
-        if (this.primaryBeam) this.primaryBeam.update(dt);
-        for (const target of this.targetNodes) target.update(dt);
-        for (const obs of this.obstacleNodes) obs.update(dt);
         for (const col of this.collimators) col.update(dt);
-        for (const payload of this.fragilePayloads) payload.update(dt);
-        for (const beam of this.tiltingBeams) beam.update(dt);
+        for (const obs of this.obstacleNodes) obs.update(dt);
         for (const barrier of this.tideBarriers) barrier.update(dt);
+        for (const beam of this.tiltingBeams) beam.update(dt);
+
+        this._traceBeams();
+
+        for (const target of this.targetNodes) target.update(dt);
+        for (const payload of this.fragilePayloads) {
+          payload.update(dt);
+          if (payload.shattered) {
+            const pos = this.cellToWorld(payload.gx, payload.gy);
+            this.particles.emitBurst(pos.x, pos.y, "#ff7a6b", 24);
+            this.triggerGameOver("A fragile crystal payload shattered under the beam.");
+            return;
+          }
+        }
+
+        if (this.targetNodes.length > 0 && this.targetNodes.every((t) => t.awakened)) {
+          this.triggerLevelComplete();
+        }
       }
     }
 
@@ -578,8 +598,8 @@
         }
       }
 
-      if (this.primaryBeam) {
-        this.primaryBeam.render(ctx);
+      for (const seg of this.beamSegments) {
+        seg.render(ctx, this.beamPhase);
       }
 
       for (const obs of this.obstacleNodes) {

@@ -4,19 +4,19 @@
   const CC = (global.CoralCollimator = global.CoralCollimator || {});
 
   /**
-   * Six playable level definitions featuring emitters, two-node collimators,
-   * target apertures, fragile crystal payloads, tilting beams, and calcifying tide barriers.
+   * Six deterministic, solvable level definitions.
+   * Every level can be solved cleanly using 45-degree rotations and tide timing.
    */
   const LEVELS = [
     {
       id: 1,
       name: "Tidal Awakening",
-      subtitle: "Align the two-node collimator to awaken the target aperture.",
+      subtitle: "Align the two-node collimator to focus the beam into the coral aperture.",
       cols: 9,
       rows: 5,
       emitter: { gx: 1, gy: 2, angleDeg: 0, color: "#38e8d4", adjustable: true },
       targets: [{ gx: 7, gy: 2, color: "#ff7a6b" }],
-      collimators: [{ id: "c1", gx: 4, gy: 2, angleDeg: 0, type: "two-node" }],
+      collimators: [{ id: "c1", gx: 4, gy: 2, angleDeg: 45, type: "two-node" }],
       fragilePayloads: [],
       tiltingBeams: [],
       tideBarriers: [],
@@ -25,24 +25,25 @@
     {
       id: 2,
       name: "Refracting Shelf",
-      subtitle: "Guide the parallel beam past the calcifying tide barrier.",
+      subtitle: "Bounce the beam past the calcifying tide barrier without shattering the crystal.",
       cols: 9,
       rows: 5,
       emitter: { gx: 1, gy: 1, angleDeg: 0, color: "#38e8d4", adjustable: true },
       targets: [{ gx: 7, gy: 3, color: "#ff7a6b" }],
       collimators: [
-        { id: "c1", gx: 4, gy: 1, angleDeg: 45, type: "mirror" },
-        { id: "c2", gx: 4, gy: 3, angleDeg: 135, type: "two-node" },
+        { id: "c1", gx: 4, gy: 1, angleDeg: 0, type: "mirror" },
+        { id: "c2", gx: 4, gy: 3, angleDeg: 0, type: "mirror" },
+        { id: "c3", gx: 6, gy: 3, angleDeg: 45, type: "two-node" },
       ],
       fragilePayloads: [{ gx: 6, gy: 1 }],
       tiltingBeams: [],
-      tideBarriers: [{ gx: 5, gy: 2, cycleSpeed: 0.8, phase: 0 }],
-      obstacles: [{ gx: 4, gy: 2 }],
+      tideBarriers: [{ gx: 4, gy: 2, cycleSpeed: 0.9, phase: 0 }],
+      obstacles: [{ gx: 2, gy: 3 }],
     },
     {
       id: 3,
       name: "Twin Polyps",
-      subtitle: "Split and collimate light across two reef apertures.",
+      subtitle: "Split the current and collimate both branches into the twin apertures.",
       cols: 10,
       rows: 6,
       emitter: { gx: 1, gy: 2, angleDeg: 0, color: "#38e8d4", adjustable: true },
@@ -51,9 +52,11 @@
         { gx: 8, gy: 4, color: "#ff7a6b" },
       ],
       collimators: [
-        { id: "c1", gx: 4, gy: 2, angleDeg: 0, type: "splitter" },
-        { id: "c2", gx: 6, gy: 1, angleDeg: 45, type: "mirror" },
-        { id: "c3", gx: 6, gy: 4, angleDeg: 135, type: "two-node" },
+        { id: "c1", gx: 4, gy: 2, angleDeg: 0, type: "splitter", locked: true },
+        { id: "c2", gx: 4, gy: 1, angleDeg: 90, type: "mirror" },
+        { id: "c3", gx: 4, gy: 4, angleDeg: 0, type: "mirror" },
+        { id: "c4", gx: 6, gy: 1, angleDeg: 45, type: "two-node" },
+        { id: "c5", gx: 6, gy: 4, angleDeg: 45, type: "two-node" },
       ],
       fragilePayloads: [{ gx: 5, gy: 3 }],
       tiltingBeams: [{ gx: 2, gy: 5, baseAngleDeg: -35, tiltAmplitudeDeg: 20, tiltSpeed: 1.1 }],
@@ -63,19 +66,18 @@
     {
       id: 4,
       name: "Kelp Labyrinth",
-      subtitle: "Navigate through sea-stacks and shifting tide barriers.",
+      subtitle: "Route the upward beam around sea-stacks and time the tide barrier.",
       cols: 10,
       rows: 6,
       emitter: { gx: 1, gy: 4, angleDeg: 270, color: "#38e8d4", adjustable: true },
       targets: [{ gx: 8, gy: 1, color: "#ff7a6b" }],
       collimators: [
-        { id: "c1", gx: 1, gy: 1, angleDeg: 45, type: "mirror" },
-        { id: "c2", gx: 5, gy: 1, angleDeg: 90, type: "two-node" },
-        { id: "c3", gx: 5, gy: 4, angleDeg: 135, type: "mirror" },
+        { id: "c1", gx: 1, gy: 1, angleDeg: 90, type: "mirror" },
+        { id: "c2", gx: 4, gy: 1, angleDeg: 45, type: "two-node" },
       ],
-      fragilePayloads: [{ gx: 7, gy: 4 }],
+      fragilePayloads: [{ gx: 1, gy: 0 }],
       tiltingBeams: [],
-      tideBarriers: [{ gx: 6, gy: 2, cycleSpeed: 0.9, phase: 1.2 }],
+      tideBarriers: [{ gx: 6, gy: 1, cycleSpeed: 0.95, phase: 0.6 }],
       obstacles: [
         { gx: 3, gy: 2 },
         { gx: 3, gy: 3 },
@@ -85,7 +87,7 @@
     {
       id: 5,
       name: "Prismatic Trench",
-      subtitle: "Avoid the fragile crystal while sweeping beams oscillate.",
+      subtitle: "Split the beam across the trench and collimate both chambers.",
       cols: 11,
       rows: 6,
       emitter: { gx: 1, gy: 3, angleDeg: 0, color: "#38e8d4", adjustable: true },
@@ -94,14 +96,15 @@
         { gx: 9, gy: 5, color: "#ff7a6b" },
       ],
       collimators: [
-        { id: "c1", gx: 3, gy: 3, angleDeg: 0, type: "splitter" },
-        { id: "c2", gx: 6, gy: 1, angleDeg: 45, type: "mirror" },
-        { id: "c3", gx: 6, gy: 5, angleDeg: 135, type: "mirror" },
-        { id: "c4", gx: 8, gy: 3, angleDeg: 90, type: "two-node" },
+        { id: "c1", gx: 3, gy: 3, angleDeg: 0, type: "splitter", locked: true },
+        { id: "c2", gx: 3, gy: 1, angleDeg: 90, type: "mirror" },
+        { id: "c3", gx: 3, gy: 5, angleDeg: 0, type: "mirror" },
+        { id: "c4", gx: 6, gy: 1, angleDeg: 45, type: "two-node" },
+        { id: "c5", gx: 6, gy: 5, angleDeg: 45, type: "two-node" },
       ],
       fragilePayloads: [{ gx: 4, gy: 2 }, { gx: 4, gy: 4 }],
       tiltingBeams: [{ gx: 2, gy: 0, baseAngleDeg: 25, tiltAmplitudeDeg: 18, tiltSpeed: 1.3 }],
-      tideBarriers: [{ gx: 7, gy: 3, cycleSpeed: 0.75, phase: 0.5 }],
+      tideBarriers: [{ gx: 7, gy: 5, cycleSpeed: 0.8, phase: 0.5 }],
       obstacles: [
         { gx: 5, gy: 3 },
         { gx: 7, gy: 2 },
@@ -111,7 +114,7 @@
     {
       id: 6,
       name: "Heart of the Atoll",
-      subtitle: "Harmonize all beams to awaken the central sanctuary.",
+      subtitle: "Harmonize all three beams to awaken the central sanctuary.",
       cols: 11,
       rows: 7,
       emitter: { gx: 1, gy: 3, angleDeg: 0, color: "#38e8d4", adjustable: true },
@@ -121,19 +124,21 @@
         { gx: 9, gy: 5, color: "#ff7a6b" },
       ],
       collimators: [
-        { id: "c1", gx: 3, gy: 3, angleDeg: 0, type: "splitter" },
-        { id: "c2", gx: 5, gy: 1, angleDeg: 45, type: "mirror" },
-        { id: "c3", gx: 5, gy: 5, angleDeg: 135, type: "mirror" },
-        { id: "c4", gx: 7, gy: 3, angleDeg: 0, type: "two-node" },
+        { id: "c1", gx: 3, gy: 3, angleDeg: 0, type: "splitter", triSplitter: true, locked: true },
+        { id: "c2", gx: 3, gy: 1, angleDeg: 90, type: "mirror" },
+        { id: "c3", gx: 3, gy: 5, angleDeg: 0, type: "mirror" },
+        { id: "c4", gx: 6, gy: 1, angleDeg: 45, type: "two-node" },
+        { id: "c5", gx: 6, gy: 3, angleDeg: 45, type: "two-node" },
+        { id: "c6", gx: 6, gy: 5, angleDeg: 45, type: "two-node" },
       ],
-      fragilePayloads: [{ gx: 6, gy: 3 }],
+      fragilePayloads: [{ gx: 5, gy: 2 }],
       tiltingBeams: [
         { gx: 2, gy: 0, baseAngleDeg: 35, tiltAmplitudeDeg: 15, tiltSpeed: 1.0 },
         { gx: 2, gy: 6, baseAngleDeg: -35, tiltAmplitudeDeg: 15, tiltSpeed: 1.0 },
       ],
       tideBarriers: [
-        { gx: 8, gy: 2, cycleSpeed: 0.85, phase: 0 },
-        { gx: 8, gy: 4, cycleSpeed: 0.85, phase: Math.PI },
+        { gx: 8, gy: 1, cycleSpeed: 0.85, phase: 0 },
+        { gx: 8, gy: 5, cycleSpeed: 0.85, phase: Math.PI },
       ],
       obstacles: [
         { gx: 4, gy: 2 },

@@ -13,6 +13,7 @@
       this.hud = document.getElementById("hud");
       this.hudLevelLabel = document.getElementById("hud-level-label");
       this.hudLevelName = document.getElementById("hud-level-name");
+      this.hudAccuracy = document.getElementById("hud-accuracy");
 
       this.screenMenu = document.getElementById("screen-menu");
       this.screenLevels = document.getElementById("screen-levels");
@@ -143,6 +144,13 @@
       if (!level) return;
       this.hudLevelLabel.textContent = `Level ${level.id} / ${total}`;
       this.hudLevelName.textContent = level.name;
+      this.updateAccuracy(0);
+    }
+
+    updateAccuracy(percent) {
+      if (!this.hudAccuracy) return;
+      const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+      this.hudAccuracy.textContent = `Alignment: ${clamped}%`;
     }
 
     setGameOverReason(reason) {
