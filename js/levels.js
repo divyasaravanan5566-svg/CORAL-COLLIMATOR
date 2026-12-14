@@ -460,11 +460,48 @@
     return createLevelInstance(config);
   }
 
+  const STORAGE_KEY = "coral_collimator_progress_v1";
+
   class LevelManager {
     constructor(levels = LEVELS) {
       this.levels = levels;
       this.currentIndex = 0;
+      this.unlockedUpTo = 1;
       this.completedNumbers = new Set();
+      this._loadProgress();
+    }
+
+    _loadProgress() {
+      try {
+        const raw = global.localStorage?.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.unlockedUpTo === "number") {
+          this.unlockedUpTo = Math.max(1, Math.min(this.levels.length, parsed.unlockedUpTo));
+        }
+        if (Array.isArray(parsed.completed)) {
+          this.completedNumbers = new Set(parsed.completed);
+        }
+      } catch (_) {}
+    }
+
+    _saveProgress() {
+      try {
+        global.localStorage?.setItem(
+          STORAGE_KEY,
+          JSON.stringify({
+            unlockedUpTo: this.unlockedUpTo,
+            completed: Array.from(this.completedNumbers),
+          })
+        );
+      } catch (_) {}
+    }
+
+    resetProgress() {
+      this.unlockedUpTo = 1;
+      this.currentIndex = 0;
+      this.completedNumbers.clear();
+      this._saveProgress();
     }
 
     getTotalLevels() {
@@ -484,12 +521,22 @@
       return this.levels[this.currentIndex];
     }
 
+    isUnlocked(levelNumber) {
+      return levelNumber <= this.unlockedUpTo;
+    }
+
     setCurrentIndex(index) {
       if (index >= 0 && index < this.levels.length) {
+        const lvl = this.levels[index];
+        if (!this.isUnlocked(lvl.levelNumber)) return false;
         this.currentIndex = index;
         return true;
       }
       return false;
+    }
+
+    getPlayableStartIndex() {
+      return Math.max(0, Math.min(this.levels.length - 1, this.unlockedUpTo - 1));
     }
 
     loadCurrentInstance() {
@@ -498,7 +545,12 @@
 
     markCurrentCompleted() {
       const lvl = this.getCurrentLevel();
-      if (lvl) this.completedNumbers.add(lvl.levelNumber);
+      if (!lvl) return;
+      this.completedNumbers.add(lvl.levelNumber);
+      if (lvl.levelNumber >= this.unlockedUpTo && this.unlockedUpTo < this.levels.length) {
+        this.unlockedUpTo = lvl.levelNumber + 1;
+      }
+      this._saveProgress();
     }
 
     isCompleted(levelNumber) {

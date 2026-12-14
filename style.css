@@ -399,11 +399,60 @@ h2 {
   transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
 }
 
-.level-card:hover {
+.level-card:hover:not(:disabled) {
   transform: translateY(-3px);
   border-color: var(--accent-cyan);
   background: linear-gradient(155deg, rgba(20, 68, 102, 0.75) 0%, rgba(8, 34, 58, 0.88) 100%);
   box-shadow: 0 8px 24px rgba(23, 195, 178, 0.2);
+}
+
+.level-card-current {
+  border-color: rgba(89, 243, 226, 0.85);
+  box-shadow: 0 0 18px rgba(56, 232, 212, 0.24);
+}
+
+.level-card-locked {
+  opacity: 0.48;
+  cursor: not-allowed;
+  border-color: rgba(147, 188, 199, 0.2);
+}
+
+.level-card-status {
+  margin-top: 2px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.level-card-status.done {
+  color: #7ffcf0;
+}
+
+.info-list,
+.settings-list {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 22px;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.info-list strong {
+  color: var(--text-main);
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-main);
 }
 
 .level-card-num {

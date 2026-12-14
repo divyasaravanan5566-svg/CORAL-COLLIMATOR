@@ -6,6 +6,9 @@
   const GameState = Object.freeze({
     MAIN_MENU: "MAIN_MENU",
     LEVEL_SELECT: "LEVEL_SELECT",
+    HOW_TO_PLAY: "HOW_TO_PLAY",
+    SETTINGS: "SETTINGS",
+    CREDITS: "CREDITS",
     PLAYING: "PLAYING",
     PAUSED: "PAUSED",
     LEVEL_COMPLETED: "LEVEL_COMPLETED",
@@ -627,7 +630,10 @@
       const showBoard =
         this.activeLevel &&
         this.state !== GameState.MAIN_MENU &&
-        this.state !== GameState.LEVEL_SELECT;
+        this.state !== GameState.LEVEL_SELECT &&
+        this.state !== GameState.HOW_TO_PLAY &&
+        this.state !== GameState.SETTINGS &&
+        this.state !== GameState.CREDITS;
 
       if (showBoard) {
         this._renderLevelScene(ctx);

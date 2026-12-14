@@ -63,11 +63,70 @@
           <p class="subtitle">Align deep-sea light beams to awaken the dormant reef.</p>
           <div class="actions">
             <button id="btn-play" class="btn btn-primary" type="button">Play</button>
-            <button id="btn-levels" class="btn btn-secondary" type="button">Select Level</button>
+            <button id="btn-levels" class="btn btn-secondary" type="button">Level Selection</button>
+            <button id="btn-howto" class="btn btn-secondary" type="button">How to Play</button>
+            <button id="btn-settings" class="btn btn-secondary" type="button">Settings</button>
+            <button id="btn-credits" class="btn btn-secondary" type="button">Credits</button>
           </div>
           <p class="controls-legend">
             Controls: Click / Drag nodes · Arrows select · W/S/A/D adjust · Space stabilize · R restart · Esc pause
           </p>
+        </div>
+      </section>
+
+      <!-- How to Play Overlay -->
+      <section id="screen-howto" class="overlay hidden">
+        <div class="panel panel-wide">
+          <p class="eyebrow">Reef Optics Guide</p>
+          <h2>How to Play</h2>
+          <div class="info-list">
+            <p><strong>Collimators:</strong> Route wide particle streams through two-node and multi-node collimators to narrow and align them.</p>
+            <p><strong>Mirrors &amp; Prisms:</strong> Rotate mirrors to bounce beams around sea-stacks, and use crystal splitters to feed multiple apertures.</p>
+            <p><strong>Currents &amp; Tide Barriers:</strong> Observe reversing current countdowns and moving barriers to time your beam path.</p>
+            <p><strong>Fragile Crystals:</strong> Click tilting beams (or press Space) to keep fragile crystal payloads centered and stable.</p>
+          </div>
+          <div class="actions">
+            <button id="btn-howto-back" class="btn btn-primary" type="button">Back to Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Settings Overlay -->
+      <section id="screen-settings" class="overlay hidden">
+        <div class="panel">
+          <p class="eyebrow">Preferences</p>
+          <h2>Settings</h2>
+          <div class="settings-list">
+            <div class="setting-row">
+              <span>Underwater Audio</span>
+              <button id="btn-settings-mute" class="btn btn-secondary" type="button">Sound: On</button>
+            </div>
+            <div class="setting-row">
+              <span>Fine Alignment (15° Steps)</span>
+              <button id="btn-settings-fine" class="btn btn-secondary" type="button">Fine: Off</button>
+            </div>
+            <div class="setting-row">
+              <span>Campaign Progress</span>
+              <button id="btn-settings-reset" class="btn btn-secondary" type="button">Reset Progress</button>
+            </div>
+          </div>
+          <div class="actions">
+            <button id="btn-settings-back" class="btn btn-primary" type="button">Back to Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Credits Overlay -->
+      <section id="screen-credits" class="overlay hidden">
+        <div class="panel">
+          <p class="eyebrow">Deep Reef Studio</p>
+          <h2>Credits</h2>
+          <p class="subtitle">
+            Coral Collimator — A 2D Bioluminescent Optics Puzzle built with HTML5 Canvas, CSS3, and Vanilla JavaScript.
+          </p>
+          <div class="actions">
+            <button id="btn-credits-back" class="btn btn-primary" type="button">Back to Menu</button>
+          </div>
         </div>
       </section>
 

@@ -34,6 +34,9 @@
 
       this.screenMenu = document.getElementById("screen-menu");
       this.screenLevels = document.getElementById("screen-levels");
+      this.screenHowTo = document.getElementById("screen-howto");
+      this.screenSettings = document.getElementById("screen-settings");
+      this.screenCredits = document.getElementById("screen-credits");
       this.screenPause = document.getElementById("screen-pause");
       this.screenComplete = document.getElementById("screen-complete");
       this.screenGameOver = document.getElementById("screen-gameover");
@@ -43,6 +46,15 @@
 
       this.btnPlay = document.getElementById("btn-play");
       this.btnLevels = document.getElementById("btn-levels");
+      this.btnHowTo = document.getElementById("btn-howto");
+      this.btnSettings = document.getElementById("btn-settings");
+      this.btnCredits = document.getElementById("btn-credits");
+      this.btnHowToBack = document.getElementById("btn-howto-back");
+      this.btnSettingsMute = document.getElementById("btn-settings-mute");
+      this.btnSettingsFine = document.getElementById("btn-settings-fine");
+      this.btnSettingsReset = document.getElementById("btn-settings-reset");
+      this.btnSettingsBack = document.getElementById("btn-settings-back");
+      this.btnCreditsBack = document.getElementById("btn-credits-back");
       this.btnLevelsBack = document.getElementById("btn-levels-back");
       this.btnMute = document.getElementById("btn-mute");
       this.btnRestart = document.getElementById("btn-restart");
@@ -63,12 +75,62 @@
     _bindEvents() {
       this.btnPlay.addEventListener("click", () => {
         this.game.audio.playClick();
-        this.game.startLevel(0);
+        this.game.startLevel(this.game.levels.getPlayableStartIndex());
       });
 
       this.btnLevels.addEventListener("click", () => {
         this.game.audio.playClick();
         this.game.setState(CC.GameState.LEVEL_SELECT);
+      });
+
+      this.btnHowTo.addEventListener("click", () => {
+        this.game.audio.playClick();
+        this.game.setState(CC.GameState.HOW_TO_PLAY);
+      });
+
+      this.btnSettings.addEventListener("click", () => {
+        this.game.audio.playClick();
+        this.game.setState(CC.GameState.SETTINGS);
+      });
+
+      this.btnCredits.addEventListener("click", () => {
+        this.game.audio.playClick();
+        this.game.setState(CC.GameState.CREDITS);
+      });
+
+      this.btnHowToBack.addEventListener("click", () => {
+        this.game.audio.playClick();
+        this.game.setState(CC.GameState.MAIN_MENU);
+      });
+
+      this.btnSettingsMute.addEventListener("click", () => {
+        this.toggleMuteUI();
+      });
+
+      this.btnSettingsFine.addEventListener("click", () => {
+        const fine = this.game.player.toggleFineAlignment();
+        this.btnSettingsFine.textContent = fine ? "Fine: On" : "Fine: Off";
+        this.game.audio.playClick();
+      });
+
+      this.btnSettingsReset.addEventListener("click", () => {
+        this.game.levels.resetProgress();
+        this.renderLevelSelect();
+        this.game.audio.playClick();
+        this.btnSettingsReset.textContent = "Progress Reset!";
+        setTimeout(() => {
+          this.btnSettingsReset.textContent = "Reset Progress";
+        }, 1500);
+      });
+
+      this.btnSettingsBack.addEventListener("click", () => {
+        this.game.audio.playClick();
+        this.game.setState(CC.GameState.MAIN_MENU);
+      });
+
+      this.btnCreditsBack.addEventListener("click", () => {
+        this.game.audio.playClick();
+        this.game.setState(CC.GameState.MAIN_MENU);
       });
 
       this.btnLevelsBack.addEventListener("click", () => {
@@ -141,27 +203,48 @@
 
     toggleMuteUI() {
       const muted = this.game.audio.toggleMute();
-      this.btnMute.textContent = muted ? "Sound: Off" : "Sound: On";
+      const label = muted ? "Sound: Off" : "Sound: On";
+      this.btnMute.textContent = label;
+      if (this.btnSettingsMute) this.btnSettingsMute.textContent = label;
       if (!muted) this.game.audio.playClick();
     }
 
     renderLevelSelect() {
       this.levelGrid.innerHTML = "";
       const levels = this.game.levels.getAllLevels();
+      const currentIdx = this.game.levels.currentIndex;
 
       levels.forEach((level, index) => {
+        const unlocked = this.game.levels.isUnlocked(level.levelNumber);
+        const completed = this.game.levels.isCompleted(level.levelNumber);
+        const isCurrent = index === currentIdx && unlocked;
+
         const card = document.createElement("button");
         card.type = "button";
         card.className = "level-card";
-        const doneMark = this.game.levels.isCompleted(level.levelNumber) ? " ✓" : "";
+        if (!unlocked) card.classList.add("level-card-locked");
+        if (isCurrent) card.classList.add("level-card-current");
+        card.disabled = !unlocked;
+
+        const statusText = !unlocked
+          ? "🔒 Locked"
+          : completed
+            ? "✓ Completed"
+            : isCurrent
+              ? "● Current"
+              : "Unlocked";
+
         card.innerHTML = `
-          <span class="level-card-num">Level ${level.levelNumber} · ${level.difficulty}${doneMark}</span>
+          <span class="level-card-num">Level ${level.levelNumber} · ${level.difficulty}</span>
           <span class="level-card-name">${level.name}</span>
+          <span class="level-card-status ${completed ? "done" : ""}">${statusText}</span>
         `;
-        card.addEventListener("click", () => {
-          this.game.audio.playClick();
-          this.game.startLevel(index);
-        });
+        if (unlocked) {
+          card.addEventListener("click", () => {
+            this.game.audio.playClick();
+            this.game.startLevel(index);
+          });
+        }
         this.levelGrid.appendChild(card);
       });
     }
@@ -253,6 +336,9 @@
       const S = CC.GameState;
       this.screenMenu.classList.toggle("hidden", state !== S.MAIN_MENU);
       this.screenLevels.classList.toggle("hidden", state !== S.LEVEL_SELECT);
+      this.screenHowTo.classList.toggle("hidden", state !== S.HOW_TO_PLAY);
+      this.screenSettings.classList.toggle("hidden", state !== S.SETTINGS);
+      this.screenCredits.classList.toggle("hidden", state !== S.CREDITS);
       this.screenPause.classList.toggle("hidden", state !== S.PAUSED);
       this.screenComplete.classList.toggle("hidden", state !== S.LEVEL_COMPLETED);
       this.screenGameOver.classList.toggle("hidden", state !== S.GAME_OVER);
