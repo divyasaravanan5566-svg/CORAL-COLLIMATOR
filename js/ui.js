@@ -17,6 +17,7 @@
       this.hudDifficulty = document.getElementById("hud-difficulty");
       this.hudAccuracy = document.getElementById("hud-accuracy");
       this.hudTargets = document.getElementById("hud-targets");
+      this.hudTimer = document.getElementById("hud-timer");
       this.hudCurrent = document.getElementById("hud-current");
       this.hudTide = document.getElementById("hud-tide");
       this.hudStability = document.getElementById("hud-stability");
@@ -285,6 +286,23 @@
         this.hudDifficulty.textContent = level.difficulty;
       }
       this.updateAccuracy(0);
+      this.updateTimer(level.timeLimit || 180);
+    }
+
+    updateTimer(secondsLeft) {
+      if (!this.hudTimer) return;
+      const whole = Math.max(0, Math.ceil(secondsLeft));
+      const isLow = whole <= 15;
+      if (this._hudCache.timerWhole !== whole) {
+        this._hudCache.timerWhole = whole;
+        const mins = Math.floor(whole / 60);
+        const secs = whole % 60;
+        this.hudTimer.textContent = `Time: ${mins}:${secs < 10 ? "0" : ""}${secs}`;
+      }
+      if (this._hudCache.timerLow !== isLow) {
+        this._hudCache.timerLow = isLow;
+        this.hudTimer.classList.toggle("hud-badge-warn", isLow);
+      }
     }
 
     updateTargets(awakenedCount, totalCount) {

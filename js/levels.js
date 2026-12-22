@@ -15,6 +15,7 @@
       name: "Reef Awakening",
       theme: "Bioluminescent Reef Shelves",
       difficulty: "Introductory",
+      timeLimit: 120,
       subtitle: "Click the two-node collimator (or press Space) to align the parallel beam into the coral aperture.",
       cols: 9,
       rows: 5,
@@ -59,6 +60,7 @@
       name: "Tidal Pressure",
       theme: "High-pressure bioluminescent reef shelves",
       difficulty: "Easy",
+      timeLimit: 150,
       subtitle: "Align the beam past the moving tide barrier and click the tilting beam to keep the crystal centered.",
       cols: 9,
       rows: 5,
@@ -118,6 +120,7 @@
       name: "Prism Labyrinth",
       theme: "Ancient Prism Reef",
       difficulty: "Medium",
+      timeLimit: 180,
       subtitle: "Split the beam through the crystal prism and align rotating mirrors to awaken both apertures.",
       cols: 11,
       rows: 6,
@@ -179,6 +182,7 @@
       name: "Current Reversal",
       theme: "Reversing Ocean Currents",
       difficulty: "Challenging",
+      timeLimit: 240,
       subtitle: "Align the beam through the reversing current zone and rotating coral gate.",
       cols: 10,
       rows: 6,
@@ -245,6 +249,7 @@
       name: "Crystal Convergence",
       theme: "Deep Crystal Reef",
       difficulty: "Hard",
+      timeLimit: 300,
       subtitle: "Divert the center beam around the fragile crystal and activate all three target apertures.",
       cols: 11,
       rows: 7,
@@ -320,6 +325,7 @@
       name: "The Final Collimation",
       theme: "The Ancient Heart of the Reef",
       difficulty: "Master",
+      timeLimit: 360,
       subtitle: "Stage 1/3: Awaken the North Reef Aperture while stabilizing the central crystal.",
       stagedTargets: true,
       cols: 13,
@@ -571,12 +577,16 @@
     fragilePayloads,
     accuracy,
     moves,
+    timeRemaining,
   }) {
     if (!levelConfig) return { status: "playing", reason: null };
 
     const loseCfg = levelConfig.loseConditions || {};
     if (loseCfg.shatterOnFragileHit && fragilePayloads.some((p) => p.shattered)) {
       return { status: "lost", reason: "A fragile crystal payload shattered under pressure." };
+    }
+    if (timeRemaining !== undefined && timeRemaining <= 0) {
+      return { status: "lost", reason: "Time expired before the reef chamber could be awakened." };
     }
     if (loseCfg.maxMoves !== null && loseCfg.maxMoves !== undefined && moves > loseCfg.maxMoves) {
       return { status: "lost", reason: "Move limit exceeded for this reef chamber." };

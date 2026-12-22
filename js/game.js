@@ -177,6 +177,8 @@
 
       this.activeLevel = instance.config;
       this.levelElapsedTime = 0;
+      this.timeRemaining = this.activeLevel.timeLimit || 180;
+      this._warnedLowTime = false;
       this.player.reset();
       this.player.selectedIndex = this.activeLevel.playerStart?.selectedIndex || 0;
       this.particles.seedAmbient();
@@ -209,6 +211,7 @@
       this._traceBeams();
       this.ui.updateHUD(this.activeLevel, this.levels.getTotalLevels());
       this.ui.updateTargets(0, this.targetNodes.length);
+      this.ui.updateTimer(this.timeRemaining);
       this.ui.updateCurrentStatus(this.currentZones);
       this.ui.updateTideWarning(this.tideBarriers);
       this.ui.updateStability(this.fragilePayloads.length > 0, 1);
@@ -598,6 +601,12 @@
 
       if (this.state === GameState.PLAYING && this.activeLevel) {
         this.levelElapsedTime = (this.levelElapsedTime || 0) + dt;
+        this.timeRemaining = Math.max(0, this.timeRemaining - dt);
+        this.ui.updateTimer(this.timeRemaining);
+        if (this.timeRemaining <= 15 && !this._warnedLowTime) {
+          this._warnedLowTime = true;
+          this.ui.showToast("15 seconds remaining!", "warning", 2000);
+        }
         this.beamPhase = (this.beamPhase + dt * 1.9) % 1;
 
         let rotatingOrDynamic =
@@ -727,6 +736,7 @@
           fragilePayloads: this.fragilePayloads,
           accuracy: this.alignmentAccuracy,
           moves: this.player.moves,
+          timeRemaining: this.timeRemaining,
         });
 
         if (validation.status === "lost") {
