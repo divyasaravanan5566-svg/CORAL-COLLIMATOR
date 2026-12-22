@@ -83,7 +83,7 @@
             gy: 4,
             baseAngleDeg: 0,
             tiltAmplitudeDeg: 34,
-            driftSpeed: 7.5,
+            driftSpeed: 4.2,
             interactive: true,
           },
         ],
@@ -98,7 +98,7 @@
       obstacles: [{ gx: 2, gy: 2 }],
       tideBarrierSettings: {
         barriers: [
-          { gx: 5, gy: 3, cycleSpeed: 0.9, phase: 0, moveAxis: "y", moveAmp: 0.95, moveSpeed: 1.05 },
+          { gx: 5, gy: 3, cycleSpeed: 0.75, phase: 0, moveAxis: "y", moveAmp: 0.95, moveSpeed: 0.8 },
         ],
         defaultCycleSpeed: 0.9,
       },
@@ -159,7 +159,7 @@
       ],
       tideBarrierSettings: {
         barriers: [
-          { gx: 7, gy: 1, cycleSpeed: 0.9, phase: 0, moveAxis: "y", moveAmp: 0.65, moveSpeed: 0.9 },
+          { gx: 7, gy: 1, cycleSpeed: 0.75, phase: 0, moveAxis: "y", moveAmp: 0.65, moveSpeed: 0.75 },
         ],
         defaultCycleSpeed: 0.9,
       },
@@ -203,17 +203,17 @@
           adjustable: true,
           beamWidth: 10,
           pulseMode: true,
-          pulsePeriod: 2.2,
-          pulseDuty: 0.65,
+          pulsePeriod: 2.6,
+          pulseDuty: 0.72,
         },
         tiltingBeams: [],
         maxBounces: 10,
       },
       currentZones: [
-        { gx: 5, gy: 3, forwardDeg: 270, reverseDeg: 90, switchPeriod: 5.0 },
+        { gx: 5, gy: 3, forwardDeg: 270, reverseDeg: 90, switchPeriod: 5.5 },
       ],
       coralGates: [
-        { gx: 7, gy: 1, angleDeg: 0, rotSpeedDeg: 42 },
+        { gx: 7, gy: 1, angleDeg: 0, rotSpeedDeg: 32 },
       ],
       targets: [{ gx: 9, gy: 1, color: "#ff7a6b", apertureRadius: 19 }],
       crystalPayloads: {
@@ -276,7 +276,7 @@
             gy: 3,
             baseAngleDeg: 0,
             tiltAmplitudeDeg: 32,
-            driftSpeed: 6.5,
+            driftSpeed: 3.8,
             interactive: true,
           },
         ],
@@ -298,9 +298,9 @@
       ],
       tideBarrierSettings: {
         barriers: [
-          { gx: 8, gy: 1, cycleSpeed: 0.8, phase: 0, moveAxis: "y", moveAmp: 0.65, moveSpeed: 0.9 },
-          { gx: 8, gy: 5, cycleSpeed: 0.85, phase: 1.2, moveAxis: "circle", moveAmp: 0.6, moveSpeed: 0.95 },
-          { gx: 9, gy: 3, cycleSpeed: 0.9, phase: 0.5, moveAxis: "y", moveAmp: 0.65, moveSpeed: 1.05 },
+          { gx: 8, gy: 1, cycleSpeed: 0.75, phase: 0, moveAxis: "y", moveAmp: 0.65, moveSpeed: 0.75 },
+          { gx: 8, gy: 5, cycleSpeed: 0.8, phase: 1.2, moveAxis: "circle", moveAmp: 0.6, moveSpeed: 0.8 },
+          { gx: 9, gy: 3, cycleSpeed: 0.8, phase: 0.5, moveAxis: "y", moveAmp: 0.65, moveSpeed: 0.85 },
         ],
         defaultCycleSpeed: 0.85,
       },
@@ -349,8 +349,8 @@
           adjustable: true,
           beamWidth: 10,
           pulseMode: true,
-          pulsePeriod: 2.4,
-          pulseDuty: 0.7,
+          pulsePeriod: 2.8,
+          pulseDuty: 0.75,
         },
         tiltingBeams: [
           {
@@ -358,18 +358,18 @@
             gy: 4,
             baseAngleDeg: 0,
             tiltAmplitudeDeg: 32,
-            driftSpeed: 7.0,
+            driftSpeed: 4.0,
             interactive: true,
           },
         ],
         maxBounces: 14,
       },
       currentZones: [
-        { gx: 5, gy: 5, forwardDeg: 0, reverseDeg: 180, switchPeriod: 5.5 },
+        { gx: 5, gy: 5, forwardDeg: 0, reverseDeg: 180, switchPeriod: 6.0 },
       ],
       coralGates: [
-        { gx: 9, gy: 5, angleDeg: 0, rotSpeedDeg: 34 },
-        { gx: 7, gy: 3, angleDeg: 45, rotSpeedDeg: 42 },
+        { gx: 9, gy: 5, angleDeg: 0, rotSpeedDeg: 28 },
+        { gx: 7, gy: 3, angleDeg: 45, rotSpeedDeg: 32 },
       ],
       targets: [
         { gx: 11, gy: 1, color: "#ff7a6b", apertureRadius: 19, stage: 1 },
@@ -388,8 +388,8 @@
       ],
       tideBarrierSettings: {
         barriers: [
-          { gx: 9, gy: 1, cycleSpeed: 0.85, phase: 0, moveAxis: "y", moveAmp: 0.6, moveSpeed: 0.9 },
-          { gx: 9, gy: 3, cycleSpeed: 0.9, phase: 1.0, moveAxis: "circle", moveAmp: 0.55, moveSpeed: 1.0 },
+          { gx: 9, gy: 1, cycleSpeed: 0.75, phase: 0, moveAxis: "y", moveAmp: 0.6, moveSpeed: 0.75 },
+          { gx: 9, gy: 3, cycleSpeed: 0.8, phase: 1.0, moveAxis: "circle", moveAmp: 0.55, moveSpeed: 0.85 },
         ],
         defaultCycleSpeed: 0.85,
       },

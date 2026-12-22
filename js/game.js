@@ -62,6 +62,9 @@
       this.currentStage = 1;
       this.completionWaves = [];
       this._dragState = { active: false, node: null, startX: 0, startY: 0, moved: false };
+      this._canvasRect = null;
+      this._backdropCanvas = null;
+      this._needsRayTrace = true;
       this.gridMetrics = { originX: 0, originY: 0, cellSize: 64 };
 
       this._reefScenery = this._buildReefScenery();
@@ -69,6 +72,7 @@
       this._bindInputEvents();
       this._observeResize();
       this.resize();
+      this._buildBackdropCache();
 
       this.setState(GameState.MAIN_MENU);
     }
@@ -159,6 +163,7 @@
     resize() {
       const stage = this.canvas.parentElement;
       const rect = stage.getBoundingClientRect();
+      this._canvasRect = this.canvas.getBoundingClientRect();
       this.dpr = Math.min(global.devicePixelRatio || 1, 2);
 
       this.canvas.width = Math.max(1, Math.floor(rect.width * this.dpr));
@@ -199,6 +204,8 @@
 
       this._syncKeyboardSelection();
       this._computeGridMetrics();
+      this._buildBackdropCache();
+      this._needsRayTrace = true;
       this._traceBeams();
       this.ui.updateHUD(this.activeLevel, this.levels.getTotalLevels());
       this.ui.updateTargets(0, this.targetNodes.length);
@@ -240,6 +247,23 @@
         originX: (this.logicalWidth - gridW) / 2,
         originY: (this.logicalHeight - gridH) / 2 + 16,
       };
+
+      // Precompute cached world coordinates for all grid entities
+      const cachePos = (obj) => {
+        if (!obj) return;
+        const p = this.cellToWorld(obj.gx, obj.gy);
+        obj._wx = p.x;
+        obj._wy = p.y;
+      };
+      cachePos(this.emitterNode);
+      this.targetNodes.forEach(cachePos);
+      this.obstacleNodes.forEach(cachePos);
+      this.collimators.forEach(cachePos);
+      this.fragilePayloads.forEach(cachePos);
+      this.tiltingBeams.forEach(cachePos);
+      this.tideBarriers.forEach(cachePos);
+      this.currentZones.forEach(cachePos);
+      this.coralGates.forEach(cachePos);
     }
 
     cellToWorld(gx, gy) {
@@ -251,7 +275,7 @@
     }
 
     _toLogicalPoint(clientX, clientY) {
-      const rect = this.canvas.getBoundingClientRect();
+      const rect = this._canvasRect || this.canvas.getBoundingClientRect();
       return {
         x: ((clientX - rect.left) / rect.width) * this.logicalWidth,
         y: ((clientY - rect.top) / rect.height) * this.logicalHeight,
@@ -270,10 +294,11 @@
 
     _rotateNode(node, stepDeg) {
       if (!node || !node.rotate(stepDeg)) return;
+      this._needsRayTrace = true;
       const pos = this.cellToWorld(node.gx, node.gy);
       this.player.recordMove();
       this.audio.playRotate();
-      this.particles.emitBurst(pos.x, pos.y, node.color, 16);
+      this.particles.emitBurst(pos.x, pos.y, node.color, 14);
     }
 
     cycleSelection(delta) {
@@ -360,32 +385,45 @@
 
         if (this.state !== GameState.PLAYING) return;
 
-        // Smooth drag-to-aim for adjustable nodes
+        // Smooth, immediate drag-to-aim for adjustable nodes
         if (this._dragState.active && this._dragState.node) {
-          const dist = Math.hypot(pt.x - this._dragState.startX, pt.y - this._dragState.startY);
-          if (dist > 6) {
+          const dxStart = pt.x - this._dragState.startX;
+          const dyStart = pt.y - this._dragState.startY;
+          if (this._dragState.moved || dxStart * dxStart + dyStart * dyStart > 36) {
             this._dragState.moved = true;
-            const nodePos = this.cellToWorld(this._dragState.node.gx, this._dragState.node.gy);
-            const rawDeg = (Math.atan2(pt.y - nodePos.y, pt.x - nodePos.x) * 180) / Math.PI;
-            const snapped = Math.round(rawDeg / 15) * 15;
-            this._dragState.node.angleDeg = (snapped + 360) % 360;
+            const node = this._dragState.node;
+            const nx = node._wx !== undefined ? node._wx : this.cellToWorld(node.gx, node.gy).x;
+            const ny = node._wy !== undefined ? node._wy : this.cellToWorld(node.gx, node.gy).y;
+            const rawDeg = (Math.atan2(pt.y - ny, pt.x - nx) * 180) / Math.PI;
+            const snapped = (Math.round(rawDeg / 15) * 15 + 360) % 360;
+            if (node.angleDeg !== snapped) {
+              node.angleDeg = snapped;
+              node.visualAngleDeg = snapped;
+              this._needsRayTrace = true;
+            }
           }
           return;
         }
 
-        for (const node of this.adjustableNodes) {
-          const pos = this.cellToWorld(node.gx, node.gy);
-          node.hovered = Math.hypot(pt.x - pos.x, pt.y - pos.y) <= 28;
+        for (let i = 0; i < this.adjustableNodes.length; i++) {
+          const node = this.adjustableNodes[i];
+          const dx = pt.x - node._wx;
+          const dy = pt.y - node._wy;
+          node.hovered = dx * dx + dy * dy <= 784;
         }
-        for (const beam of this.tiltingBeams) {
+        for (let i = 0; i < this.tiltingBeams.length; i++) {
+          const beam = this.tiltingBeams[i];
           if (!beam.interactive) continue;
-          const pos = this.cellToWorld(beam.gx, beam.gy);
-          beam.hovered = Math.hypot(pt.x - pos.x, pt.y - pos.y) <= 36;
+          const dx = pt.x - beam._wx;
+          const dy = pt.y - beam._wy;
+          beam.hovered = dx * dx + dy * dy <= 1296;
         }
       });
 
       this.canvas.addEventListener("pointerleave", () => {
-        this.player.setPointer(0, 0, false);
+        if (!this._dragState.active) {
+          this.player.setPointer(0, 0, false);
+        }
         for (const node of this.adjustableNodes) {
           node.hovered = false;
         }
@@ -402,13 +440,15 @@
         const pt = this._toLogicalPoint(e.clientX, e.clientY);
 
         // Check interactive tilting beam switches first
-        for (const beam of this.tiltingBeams) {
+        for (let i = 0; i < this.tiltingBeams.length; i++) {
+          const beam = this.tiltingBeams[i];
           if (!beam.interactive) continue;
-          const pos = this.cellToWorld(beam.gx, beam.gy);
-          if (Math.hypot(pt.x - pos.x, pt.y - pos.y) <= 36) {
+          const dx = pt.x - beam._wx;
+          const dy = pt.y - beam._wy;
+          if (dx * dx + dy * dy <= 1296) {
             beam.stabilize(15);
             this.audio.playClick();
-            this.particles.emitBurst(pos.x, pos.y, "#a594ff", 10);
+            this.particles.emitBurst(beam._wx, beam._wy, "#a594ff", 10);
             return;
           }
         }
@@ -416,8 +456,9 @@
         // Check adjustable collimator / emitter nodes (click or start drag)
         for (let idx = 0; idx < this.adjustableNodes.length; idx++) {
           const node = this.adjustableNodes[idx];
-          const pos = this.cellToWorld(node.gx, node.gy);
-          if (Math.hypot(pt.x - pos.x, pt.y - pos.y) <= 28) {
+          const dx = pt.x - node._wx;
+          const dy = pt.y - node._wy;
+          if (dx * dx + dy * dy <= 784) {
             this.player.selectedIndex = idx;
             this._syncKeyboardSelection();
             this._dragState = {
@@ -429,15 +470,25 @@
               button: e.button,
               shiftKey: e.shiftKey,
             };
+            if (this.canvas.setPointerCapture && e.pointerId !== undefined) {
+              try {
+                this.canvas.setPointerCapture(e.pointerId);
+              } catch (_) {}
+            }
             break;
           }
         }
       });
 
-      global.addEventListener("pointerup", () => {
+      const endDrag = (e) => {
         if (!this._dragState.active) return;
         const { node, moved, button, shiftKey } = this._dragState;
         this._dragState = { active: false, node: null, startX: 0, startY: 0, moved: false };
+        if (this.canvas.releasePointerCapture && e?.pointerId !== undefined) {
+          try {
+            this.canvas.releasePointerCapture(e.pointerId);
+          } catch (_) {}
+        }
 
         if (!moved && node && this.state === GameState.PLAYING) {
           const step = shiftKey ? 15 : this.player.getAlignmentStep();
@@ -447,7 +498,10 @@
           this.player.recordMove();
           this.audio.playRotate();
         }
-      });
+      };
+
+      global.addEventListener("pointerup", endDrag);
+      this.canvas.addEventListener("pointercancel", endDrag);
 
       global.addEventListener("keydown", (e) => {
         const key = e.key.toLowerCase();
@@ -545,12 +599,36 @@
       if (this.state === GameState.PLAYING && this.activeLevel) {
         this.levelElapsedTime = (this.levelElapsedTime || 0) + dt;
         this.beamPhase = (this.beamPhase + dt * 1.9) % 1;
+
+        let rotatingOrDynamic =
+          this._needsRayTrace ||
+          this.tideBarriers.length > 0 ||
+          this.coralGates.length > 0 ||
+          this.currentZones.length > 0 ||
+          Boolean(this.emitterNode && this.emitterNode.pulseMode);
+
         if (this.emitterNode) {
+          const prevAngle = this.emitterNode.visualAngleDeg;
           this.emitterNode.update(dt);
+          if (Math.abs(this.emitterNode.visualAngleDeg - prevAngle) > 0.01) {
+            rotatingOrDynamic = true;
+          }
         }
-        for (const col of this.collimators) col.update(dt);
+        for (let i = 0; i < this.collimators.length; i++) {
+          const col = this.collimators[i];
+          const prevAngle = col.visualAngleDeg;
+          col.update(dt);
+          if (Math.abs(col.visualAngleDeg - prevAngle) > 0.01) {
+            rotatingOrDynamic = true;
+          }
+        }
         for (const obs of this.obstacleNodes) obs.update(dt);
-        for (const barrier of this.tideBarriers) barrier.update(dt);
+        for (const barrier of this.tideBarriers) {
+          barrier.update(dt);
+          const bp = this.cellToWorld(barrier.gx, barrier.gy);
+          barrier._wx = bp.x;
+          barrier._wy = bp.y;
+        }
         for (const beam of this.tiltingBeams) beam.update(dt);
         for (const zone of this.currentZones) zone.update(dt);
         for (const gate of this.coralGates) gate.update(dt);
@@ -565,7 +643,10 @@
           }
         }
 
-        this._traceBeams();
+        if (rotatingOrDynamic) {
+          this._traceBeams();
+          this._needsRayTrace = false;
+        }
 
         // Enforce sequential stage unlocking when stagedTargets is enabled
         if (this.activeLevel.stagedTargets) {
@@ -666,9 +747,13 @@
       ctx.save();
       ctx.scale(scaleX, scaleY);
 
-      this._renderOceanBackdrop(ctx);
+      if (this._backdropCanvas) {
+        ctx.drawImage(this._backdropCanvas, 0, 0);
+      } else {
+        this._renderOceanBackdrop(ctx);
+        this._renderDepthRidges(ctx);
+      }
       this._renderLightRays(ctx);
-      this._renderDepthRidges(ctx);
       this._renderReefFlora(ctx);
       this.particles.render(ctx);
 
@@ -686,6 +771,16 @@
       }
 
       ctx.restore();
+    }
+
+    _buildBackdropCache() {
+      const c = document.createElement("canvas");
+      c.width = this.logicalWidth;
+      c.height = this.logicalHeight;
+      const bctx = c.getContext("2d");
+      this._renderOceanBackdrop(bctx);
+      this._renderDepthRidges(bctx);
+      this._backdropCanvas = c;
     }
 
     _buildReefScenery() {
@@ -806,8 +901,6 @@
           ctx.strokeStyle = grad;
           ctx.lineWidth = 5 - i * 0.7;
           ctx.lineCap = "round";
-          ctx.shadowColor = cluster.hue;
-          ctx.shadowBlur = 10;
 
           ctx.beginPath();
           ctx.moveTo(baseX, cluster.baseY);
@@ -839,12 +932,10 @@
       ctx.translate(x, y);
       ctx.scale(scale, scale);
 
-      const pulse = 0.75 + 0.25 * Math.sin(t * 1.9 + x * 0.02);
       ctx.strokeStyle = color;
       ctx.fillStyle = "#b8fff8";
       ctx.lineCap = "round";
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 14 * pulse;
+      ctx.globalAlpha = 0.78 + 0.22 * Math.sin(t * 1.9 + x * 0.02);
 
       const branches = [
         { cx1: -12, cy1: -28, cx2: -32, cy2: -54, ex: -38, ey: -74, w: 6 },
@@ -892,15 +983,16 @@
       ctx.arc(centerX, centerY, Math.max(level.cols, level.rows) * cellSize * 0.68, 0, Math.PI * 2);
       ctx.fill();
 
+      ctx.fillStyle = "rgba(72, 232, 214, 0.14)";
+      ctx.beginPath();
       for (let r = 0; r < level.rows; r++) {
         for (let c = 0; c < level.cols; c++) {
           const pos = this.cellToWorld(c, r);
-          ctx.fillStyle = "rgba(72, 232, 214, 0.14)";
-          ctx.beginPath();
+          ctx.moveTo(pos.x + 2.2, pos.y);
           ctx.arc(pos.x, pos.y, 2.2, 0, Math.PI * 2);
-          ctx.fill();
         }
       }
+      ctx.fill();
 
       for (const zone of this.currentZones) {
         zone.render(ctx, cellToWorld, cellSize);
@@ -910,8 +1002,8 @@
         gate.render(ctx, cellToWorld, cellSize);
       }
 
-      for (const seg of this.beamSegments) {
-        seg.render(ctx, this.beamPhase);
+      for (let i = 0; i < this.beamSegments.length; i++) {
+        CC.ParallelParticleBeam.renderSegment(ctx, this.beamSegments[i], this.beamPhase);
       }
 
       // Render beam impact glow on obstacles, calcified barriers, and closed gates

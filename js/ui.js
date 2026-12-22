@@ -9,6 +9,7 @@
   class UIManager {
     constructor(game) {
       this.game = game;
+      this._hudCache = {};
 
       this.hud = document.getElementById("hud");
       this.hudLevelLabel = document.getElementById("hud-level-label");
@@ -277,6 +278,7 @@
 
     updateHUD(level, total) {
       if (!level) return;
+      this._hudCache = {};
       this.hudLevelLabel.textContent = `Level ${level.levelNumber} / ${total}`;
       this.hudLevelName.textContent = level.name;
       if (this.hudDifficulty) {
@@ -287,29 +289,43 @@
 
     updateTargets(awakenedCount, totalCount) {
       if (!this.hudTargets) return;
-      this.hudTargets.textContent = `Targets: ${awakenedCount} / ${totalCount}`;
+      const text = `Targets: ${awakenedCount} / ${totalCount}`;
+      if (this._hudCache.targets === text) return;
+      this._hudCache.targets = text;
+      this.hudTargets.textContent = text;
     }
 
     updateCurrentStatus(zones) {
       if (!this.hudCurrent) return;
-      const hasZones = zones && zones.length > 0;
-      this.hudCurrent.classList.toggle("hidden", !hasZones);
+      const hasZones = Boolean(zones && zones.length > 0);
+      if (this._hudCache.hasZones !== hasZones) {
+        this._hudCache.hasZones = hasZones;
+        this.hudCurrent.classList.toggle("hidden", !hasZones);
+      }
       if (!hasZones) return;
 
       const z = zones[0];
       const deg = ((Math.round(z.activeDeg) % 360) + 360) % 360;
       const arrow =
         deg === 270 ? "↑" : deg === 90 ? "↓" : deg === 180 ? "←" : "→";
-      this.hudCurrent.textContent = `Current: ${arrow} (${z.timeUntilSwitch.toFixed(1)}s)`;
+      const text = `Current: ${arrow} (${z.timeUntilSwitch.toFixed(1)}s)`;
+      if (this._hudCache.current === text) return;
+      this._hudCache.current = text;
+      this.hudCurrent.textContent = text;
     }
 
     updateTideWarning(barriers) {
       if (!this.hudTide) return;
-      const hasBarriers = barriers && barriers.length > 0;
-      this.hudTide.classList.toggle("hidden", !hasBarriers);
+      const hasBarriers = Boolean(barriers && barriers.length > 0);
+      if (this._hudCache.hasBarriers !== hasBarriers) {
+        this._hudCache.hasBarriers = hasBarriers;
+        this.hudTide.classList.toggle("hidden", !hasBarriers);
+      }
       if (!hasBarriers) return;
 
       const anySolid = barriers.some((b) => b.isSolid);
+      if (this._hudCache.tideSolid === anySolid) return;
+      this._hudCache.tideSolid = anySolid;
       this.hudTide.textContent = anySolid ? "Tide: Barrier Active" : "Tide: Path Clear";
       this.hudTide.classList.toggle("hud-badge-warn", anySolid);
     }
@@ -331,22 +347,38 @@
     updateAccuracy(percent) {
       if (!this.hudAccuracy) return;
       const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+      if (this._hudCache.accuracy === clamped) return;
+      this._hudCache.accuracy = clamped;
       this.hudAccuracy.textContent = `Alignment: ${clamped}%`;
     }
 
     updateStability(hasPayloads, minIntegrity = 1) {
       if (!this.hudStability) return;
-      this.hudStability.classList.toggle("hidden", !hasPayloads);
-      if (!hasPayloads) return;
+      const show = Boolean(hasPayloads);
+      if (this._hudCache.hasPayloads !== show) {
+        this._hudCache.hasPayloads = show;
+        this.hudStability.classList.toggle("hidden", !show);
+      }
+      if (!show) return;
 
       const pct = Math.max(0, Math.min(100, Math.round(minIntegrity * 100)));
-      this.hudStabilityFill.style.width = `${pct}%`;
-      this.hudStabilityVal.textContent = `${pct}%`;
-      this.hudStability.classList.toggle("critical", minIntegrity < 0.35);
+      const critical = minIntegrity < 0.35;
+      if (this._hudCache.stabilityPct !== pct) {
+        this._hudCache.stabilityPct = pct;
+        this.hudStabilityFill.style.width = `${pct}%`;
+        this.hudStabilityVal.textContent = `${pct}%`;
+      }
+      if (this._hudCache.stabilityCritical !== critical) {
+        this._hudCache.stabilityCritical = critical;
+        this.hudStability.classList.toggle("critical", critical);
+      }
     }
 
     updateHint(message, tone = "neutral") {
       if (!this.hudHint || !this.hudHintText) return;
+      if (this._hudCache.hintMsg === message && this._hudCache.hintTone === tone) return;
+      this._hudCache.hintMsg = message;
+      this._hudCache.hintTone = tone;
       this.hudHintText.textContent = message;
       this.hudHint.classList.toggle("hint-warning", tone === "warning");
       this.hudHint.classList.toggle("hint-success", tone === "success");

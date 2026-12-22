@@ -4,11 +4,8 @@
   const CC = (global.CoralCollimator = global.CoralCollimator || {});
 
   /**
-   * Multi-layered underwater particle system:
-   * - Deep bokeh plankton motes (background depth)
-   * - Bioluminescent drifting spores with sine-wave currents
-   * - Translucent rising bubbles with specular highlights
-   * - Smooth additive burst particles on crystal interactions
+   * Multi-layered underwater particle system optimized with pre-rendered glow sprites
+   * (eliminates per-frame shadowBlur and createRadialGradient allocations).
    */
   class ParticleSystem {
     constructor(logicalWidth = 1280, logicalHeight = 720) {
@@ -17,11 +14,47 @@
       this.particles = [];
       this.time = 0;
 
-      this.bokehCount = 18;
-      this.sporeCount = 34;
-      this.bubbleCount = 16;
+      this.bokehCount = 16;
+      this.sporeCount = 30;
+      this.bubbleCount = 14;
+      this.maxBursts = 90;
 
+      this._glowSprites = this._createGlowSprites();
       this.seedAmbient();
+    }
+
+    _createGlowSprites() {
+      const makeSprite = (innerColor, outerColor) => {
+        const c = document.createElement("canvas");
+        c.width = 64;
+        c.height = 64;
+        const gctx = c.getContext("2d");
+        const grad = gctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+        grad.addColorStop(0, innerColor);
+        grad.addColorStop(0.4, outerColor);
+        grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        gctx.fillStyle = grad;
+        gctx.fillRect(0, 0, 64, 64);
+        return c;
+      };
+
+      return {
+        cyan: makeSprite("rgba(220, 255, 252, 1)", "rgba(56, 232, 212, 0.55)"),
+        blue: makeSprite("rgba(180, 240, 255, 1)", "rgba(26, 136, 184, 0.45)"),
+        violet: makeSprite("rgba(235, 225, 255, 1)", "rgba(165, 148, 255, 0.55)"),
+        coral: makeSprite("rgba(255, 215, 205, 1)", "rgba(255, 122, 107, 0.55)"),
+        gold: makeSprite("rgba(255, 245, 210, 1)", "rgba(255, 209, 128, 0.55)"),
+      };
+    }
+
+    _spriteForColor(color) {
+      if (!color) return this._glowSprites.cyan;
+      const lc = color.toLowerCase();
+      if (lc.includes("ff7a6b") || lc.includes("ff8b6b")) return this._glowSprites.coral;
+      if (lc.includes("a594ff") || lc.includes("b6a6ff")) return this._glowSprites.violet;
+      if (lc.includes("ffd180")) return this._glowSprites.gold;
+      if (lc.includes("1a88b8")) return this._glowSprites.blue;
+      return this._glowSprites.cyan;
     }
 
     seedAmbient() {
@@ -38,17 +71,18 @@
     }
 
     _createBokeh(randomY = false) {
+      const sprite = Math.random() > 0.4 ? this._glowSprites.cyan : this._glowSprites.blue;
       return {
         kind: "bokeh",
         x: Math.random() * this.width,
         y: randomY ? Math.random() * this.height : this.height + 30,
         vx: (Math.random() - 0.5) * 8,
         vy: -(5 + Math.random() * 10),
-        radius: 10 + Math.random() * 18,
-        baseAlpha: 0.03 + Math.random() * 0.05,
-        alpha: 0.05,
+        radius: 12 + Math.random() * 18,
+        baseAlpha: 0.08 + Math.random() * 0.1,
+        alpha: 0.1,
         phase: Math.random() * Math.PI * 2,
-        color: Math.random() > 0.4 ? "#24d8c8" : "#1a88b8",
+        sprite,
       };
     }
 
@@ -59,13 +93,13 @@
         y: randomY ? Math.random() * this.height : this.height + 16,
         vx: (Math.random() - 0.5) * 12,
         vy: -(10 + Math.random() * 18),
-        radius: 1.2 + Math.random() * 2.4,
-        baseAlpha: 0.25 + Math.random() * 0.45,
-        alpha: 0.4,
+        radius: 3 + Math.random() * 3.5,
+        baseAlpha: 0.35 + Math.random() * 0.45,
+        alpha: 0.5,
         phase: Math.random() * Math.PI * 2,
         swayAmp: 10 + Math.random() * 18,
         swayFreq: 0.6 + Math.random() * 0.9,
-        color: Math.random() > 0.25 ? "#4cf5e0" : "#6fe3ff",
+        sprite: Math.random() > 0.25 ? this._glowSprites.cyan : this._glowSprites.blue,
       };
     }
 
@@ -84,8 +118,15 @@
     }
 
     emitBurst(x, y, color = "#38e8d4", count = 16) {
-      for (let i = 0; i < count; i++) {
-        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      let burstCount = 0;
+      for (let i = 0; i < this.particles.length; i++) {
+        if (this.particles[i].kind === "burst") burstCount++;
+      }
+      const allowed = Math.min(count, Math.max(0, this.maxBursts - burstCount));
+      const sprite = this._spriteForColor(color);
+
+      for (let i = 0; i < allowed; i++) {
+        const angle = (Math.PI * 2 * i) / Math.max(1, allowed) + (Math.random() - 0.5) * 0.4;
         const speed = 40 + Math.random() * 110;
         const maxLife = 0.45 + Math.random() * 0.4;
         this.particles.push({
@@ -94,11 +135,11 @@
           y,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
-          radius: 1.8 + Math.random() * 2.8,
+          radius: 4.5 + Math.random() * 4.5,
           alpha: 1,
           life: maxLife,
           maxLife,
-          color,
+          sprite,
         });
       }
     }
@@ -126,8 +167,9 @@
         } else if (p.kind === "burst") {
           p.x += p.vx * dt;
           p.y += p.vy * dt;
-          p.vx *= 0.94;
-          p.vy *= 0.94;
+          const drag = Math.pow(0.94, dt * 60);
+          p.vx *= drag;
+          p.vy *= drag;
           p.life -= dt;
           p.alpha = Math.max(0, p.life / p.maxLife);
           if (p.life <= 0) {
@@ -144,43 +186,29 @@
     render(ctx) {
       ctx.save();
 
-      // Soft bokeh & glowing spores with additive blending
+      // Pre-rendered glow sprites with additive blending (zero shadowBlur overhead)
       ctx.globalCompositeOperation = "lighter";
-      for (const p of this.particles) {
-        if (p.kind === "bokeh") {
-          const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.radius);
-          grad.addColorStop(0, p.color);
-          grad.addColorStop(1, "rgba(0, 0, 0, 0)");
-          ctx.globalAlpha = p.alpha;
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (p.kind === "spore" || p.kind === "burst") {
-          ctx.globalAlpha = p.alpha;
-          ctx.fillStyle = p.color;
-          ctx.shadowColor = p.color;
-          ctx.shadowBlur = p.kind === "burst" ? 12 : 8;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-          ctx.fill();
-        }
+      for (let i = 0; i < this.particles.length; i++) {
+        const p = this.particles[i];
+        if (p.kind === "bubble") continue;
+        const size = p.radius * 2;
+        ctx.globalAlpha = p.alpha;
+        ctx.drawImage(p.sprite, p.x - p.radius, p.y - p.radius, size, size);
       }
 
       // Crisp translucent bubbles
       ctx.globalCompositeOperation = "source-over";
-      ctx.shadowBlur = 0;
-      for (const p of this.particles) {
+      ctx.strokeStyle = "#b4f8ff";
+      ctx.fillStyle = "#ffffff";
+      ctx.lineWidth = 1.1;
+      for (let i = 0; i < this.particles.length; i++) {
+        const p = this.particles[i];
         if (p.kind !== "bubble") continue;
         ctx.globalAlpha = p.alpha;
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = 1.1;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Specular highlight dot
-        ctx.fillStyle = "#ffffff";
         ctx.beginPath();
         ctx.arc(p.x - p.radius * 0.35, p.y - p.radius * 0.35, p.radius * 0.24, 0, Math.PI * 2);
         ctx.fill();
